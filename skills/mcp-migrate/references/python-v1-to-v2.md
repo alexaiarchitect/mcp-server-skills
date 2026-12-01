@@ -19,9 +19,11 @@ Plan step `PY02` (auto):
 ```python
 # v1
 from mcp.server.fastmcp import FastMCP, Context
+
 mcp = FastMCP("Demo")
 # v2
 from mcp.server.mcpserver import MCPServer, Context
+
 mcp = MCPServer("Demo")
 ```
 

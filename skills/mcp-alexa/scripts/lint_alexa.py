@@ -45,15 +45,20 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills import ALEXA_LATENCY_BUDGET_MS  # noqa: E402
-from mcp_server_skills.addon import load, validate  # noqa: E402
-from mcp_server_skills.alexa_rules import (  # noqa: E402
-    add_scope_arguments, compare_lock, find_addon, review_project, scope_from_args, signatures,
+from mcp_server_skills import ALEXA_LATENCY_BUDGET_MS
+from mcp_server_skills.addon import load, validate
+from mcp_server_skills.alexa_rules import (
+    add_scope_arguments,
+    compare_lock,
+    find_addon,
+    review_project,
+    scope_from_args,
+    signatures,
 )
-from mcp_server_skills.cli import add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.inventory import build, select  # noqa: E402
-from mcp_server_skills.report import EXIT_USAGE, GapReport, Option  # noqa: E402
-from mcp_server_skills.review_rules import unit_label  # noqa: E402
+from mcp_server_skills.cli import add_output, emit, fail, parser
+from mcp_server_skills.inventory import build, select
+from mcp_server_skills.report import EXIT_USAGE, GapReport, Option
+from mcp_server_skills.review_rules import unit_label
 
 LOCK = Path("docs") / "alexa-tools.lock.json"
 
@@ -93,9 +98,15 @@ def main(argv: list[str] | None = None) -> int:
             return fail(str(exc))
         scoped_names += [t.name for t in tools]
         review_project(u, report, probe=probe, budget_ms=int(args.budget_ms), tools=tools, profile=args.profile)
-        entry = {"unit": unit_label(u, inventory.root), "era": u.era, "transports": ", ".join(u.transports),
-                 "tools": len(tools), "tools_registered": len(u.tools), "hosting": ", ".join(u.hosting[:2]),
-                 "scope": scope}
+        entry = {
+            "unit": unit_label(u, inventory.root),
+            "era": u.era,
+            "transports": ", ".join(u.transports),
+            "tools": len(tools),
+            "tools_registered": len(u.tools),
+            "hosting": ", ".join(u.hosting[:2]),
+            "scope": scope,
+        }
         lock_path = inventory.root / LOCK
         if lock_path.is_file():
             try:
@@ -120,20 +131,45 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 names = tuple(scoped_names)
                 addon_summary = validate(doc, report, str(addon_path), tool_names=names)
-    report.discovered = {"units": found, "addon": str(addon_path) if addon_path else None,
-                         "addon_summary": addon_summary, "budget_ms": args.budget_ms,
-                         "probe_report": args.probe_report}
-    report.add_option(Option("1", "Measure latency against the 500 ms budget", skill="/mcp-server:mcp-verify",
-                             cost="probe", recommended=probe is None,
-                             runs=["probe.py <url> --profile alexa --json > probe.json"]))
-    report.add_option(Option("2", "Reshape tool descriptions for voice", cost="write",
-                             detail="intent-first, at most 5 options, no screen references"))
-    report.add_option(Option("3", "Record the tool-signature lock", cost="write", writes=[str(LOCK)],
-                             runs=["tools_lock.py <project> --write"
-                                   + (f" --profile {args.profile}" if args.profile else "")
-                                   + (f" --tools-from {args.tools_from}" if args.tools_from else "")]))
-    report.add_option(Option("4", "Deploy and test in the web simulator", cost="deploy",
-                             runs=["alexa-ai deploy"]))
+    report.discovered = {
+        "units": found,
+        "addon": str(addon_path) if addon_path else None,
+        "addon_summary": addon_summary,
+        "budget_ms": args.budget_ms,
+        "probe_report": args.probe_report,
+    }
+    report.add_option(
+        Option(
+            "1",
+            "Measure latency against the 500 ms budget",
+            skill="/mcp-server:mcp-verify",
+            cost="probe",
+            recommended=probe is None,
+            runs=["probe.py <url> --profile alexa --json > probe.json"],
+        )
+    )
+    report.add_option(
+        Option(
+            "2",
+            "Reshape tool descriptions for voice",
+            cost="write",
+            detail="intent-first, at most 5 options, no screen references",
+        )
+    )
+    report.add_option(
+        Option(
+            "3",
+            "Record the tool-signature lock",
+            cost="write",
+            writes=[str(LOCK)],
+            runs=[
+                "tools_lock.py <project> --write"
+                + (f" --profile {args.profile}" if args.profile else "")
+                + (f" --tools-from {args.tools_from}" if args.tools_from else "")
+            ],
+        )
+    )
+    report.add_option(Option("4", "Deploy and test in the web simulator", cost="deploy", runs=["alexa-ai deploy"]))
     return emit(report, args)
 
 

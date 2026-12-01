@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mcp_server_skills import ts_scan
 
-SOURCE = '''
+SOURCE = """
 // server.registerTool("commented_out", {});
 const s = "registerTool(\\"in_a_string\\", {})";
 const t = `template ${ok ? "{" : "}"} still balanced`;
@@ -25,7 +25,7 @@ for (const [k, v] of Object.entries(map)) {
 if (options.auth) {
   server.registerTool("admin_only", { description: "x", inputSchema: { type: "object", properties: { a: {} } } }, h);
 }
-'''
+"""
 
 
 def test_masks_keep_every_offset_and_blank_comments_and_literals():
@@ -71,8 +71,10 @@ def test_loops_and_conditions_are_noticed():
 
 
 def test_imports_are_read_including_multiline_and_type_only():
-    m = ts_scan.mask('import {\n  a,\n  type B\n} from "@modelcontextprotocol/sdk/server/mcp.js";\n'
-                     'import type { C } from "x";\nconst d = await import("y");\n')
+    m = ts_scan.mask(
+        'import {\n  a,\n  type B\n} from "@modelcontextprotocol/sdk/server/mcp.js";\n'
+        'import type { C } from "x";\nconst d = await import("y");\n'
+    )
     mods = {i.module: i for i in ts_scan.imports(m)}
     assert set(mods) == {"@modelcontextprotocol/sdk/server/mcp.js", "x", "y"}
     assert mods["@modelcontextprotocol/sdk/server/mcp.js"].names == ["a", "B"]
@@ -89,12 +91,16 @@ def test_object_entries_and_string_values():
 
 
 def test_app_resources_and_prompts():
-    m = ts_scan.mask('registerAppResource(server, "Card", CARD_URI, cfg, cb);\n'
-                     'server.registerResource("config", "config://app", {}, cb);\n'
-                     'server.registerPrompt("summarise", {}, cb);\n')
+    m = ts_scan.mask(
+        'registerAppResource(server, "Card", CARD_URI, cfg, cb);\n'
+        'server.registerResource("config", "config://app", {}, cb);\n'
+        'server.registerPrompt("summarise", {}, cb);\n'
+    )
     resources = ts_scan.extract_resources(m, "a.ts")
-    assert [(r.name, r.uri, r.app) for r in resources] == [("Card", "CARD_URI", True),
-                                                          ("config", "config://app", False)]
+    assert [(r.name, r.uri, r.app) for r in resources] == [
+        ("Card", "CARD_URI", True),
+        ("config", "config://app", False),
+    ]
     assert [p.name for p in ts_scan.extract_prompts(m, "a.ts")] == ["summarise"]
 
 

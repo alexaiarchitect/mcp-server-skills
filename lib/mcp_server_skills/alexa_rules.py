@@ -27,13 +27,17 @@ from .inventory import UnitInventory
 from .report import GapReport
 from .ts_scan import ToolDef
 
-SCREEN_WORDS = re.compile(r"\b(click|tap|scroll|see below|see above|on screen|the table|the chart|"
-                          r"the widget|the card|displayed|button)\b", re.I)
+SCREEN_WORDS = re.compile(
+    r"\b(click|tap|scroll|see below|see above|on screen|the table|the chart|"
+    r"the widget|the card|displayed|button)\b",
+    re.IGNORECASE,
+)
 LIST_NAME = re.compile(r"^(list|search|find|query|browse|get_all|lookup)_|_(list|search|results)$|^(list|search)")
 GENERIC_NAME = re.compile(r"^(get|post|put|patch|delete|do|run|call|execute)_[a-z0-9]+$")
 
 
 # -- which tools Alexa+ will actually see ------------------------------------------
+
 
 def tool_names_from_file(path: Path) -> list[str]:
     """Tool names from `probe.py --json` (discovered.tool_names), a tools/list result, or a list.
@@ -45,8 +49,13 @@ def tool_names_from_file(path: Path) -> list[str]:
     names: list = []
     if isinstance(doc, dict):
         discovered = doc.get("discovered") or {}
-        names = (discovered.get("tool_names") or doc.get("tools") or (doc.get("result") or {}).get("tools")
-                 or doc.get("tool_names") or [])
+        names = (
+            discovered.get("tool_names")
+            or doc.get("tools")
+            or (doc.get("result") or {}).get("tools")
+            or doc.get("tool_names")
+            or []
+        )
     elif isinstance(doc, list):
         names = doc
     out = []
@@ -60,7 +69,7 @@ def tool_names_from_file(path: Path) -> list[str]:
 
 
 def _mentions(condition: str, word: str) -> bool:
-    return re.search(rf"(?i)\b{re.escape(word)}\b|{re.escape(word)}", condition, re.I) is not None
+    return re.search(rf"(?i)\b{re.escape(word)}\b|{re.escape(word)}", condition, re.IGNORECASE) is not None
 
 
 def _negated(condition: str) -> bool:
@@ -92,8 +101,13 @@ def profile_status(tool: ToolDef, profile: str) -> tuple[str, str]:
     return "any", "registered unconditionally"
 
 
-def select_tools(tools: list[ToolDef], *, profile: str | None = None, allow: list[str] | None = None,
-                 exclude: list[str] | None = None) -> tuple[list[ToolDef], list[dict]]:
+def select_tools(
+    tools: list[ToolDef],
+    *,
+    profile: str | None = None,
+    allow: list[str] | None = None,
+    exclude: list[str] | None = None,
+) -> tuple[list[ToolDef], list[dict]]:
     """The tools a deployment serves, and why each other one was left out.
 
     `allow` (an explicit list or the names a probe saw) wins over the static
@@ -128,11 +142,18 @@ def select_tools(tools: list[ToolDef], *, profile: str | None = None, allow: lis
 
 def add_scope_arguments(p) -> None:
     """`--profile`, `--tools`, `--tools-from`, `--exclude-tools`: review only what Alexa+ will list."""
-    p.add_argument("--profile", choices=("alexa",), help="keep only the tools the Alexa deployment registers "
-                   "(read statically: `if (alexa)` guards, early returns, register*Alexa* functions, alexa/ paths)")
+    p.add_argument(
+        "--profile",
+        choices=("alexa",),
+        help="keep only the tools the Alexa deployment registers "
+        "(read statically: `if (alexa)` guards, early returns, register*Alexa* functions, alexa/ paths)",
+    )
     p.add_argument("--tools", help="comma-separated allow-list of tool names (wins over --profile)")
-    p.add_argument("--tools-from", help="the tools a live server listed: probe.py --json output, a tools/list "
-                   "result, or a JSON list of names (wins over --profile)")
+    p.add_argument(
+        "--tools-from",
+        help="the tools a live server listed: probe.py --json output, a tools/list "
+        "result, or a JSON list of names (wins over --profile)",
+    )
     p.add_argument("--exclude-tools", help="comma-separated tool names to leave out")
 
 
@@ -149,9 +170,12 @@ def scope_from_args(args, tools: list[ToolDef]) -> tuple[list[ToolDef], dict]:
         source = "--tools" if source is None else f"{source} and --tools"
     exclude = [t.strip() for t in (args.exclude_tools or "").split(",") if t.strip()]
     kept, dropped = select_tools(tools, profile=args.profile, allow=allow, exclude=exclude)
-    scope = {"profile": args.profile or "all registrations", "selected_by": source or
-             (f"--profile {args.profile}" if args.profile else "every registerTool in the source"),
-             "tools_reviewed": sorted(t.name for t in kept), "tools_left_out": dropped}
+    scope = {
+        "profile": args.profile or "all registrations",
+        "selected_by": source or (f"--profile {args.profile}" if args.profile else "every registerTool in the source"),
+        "tools_reviewed": sorted(t.name for t in kept),
+        "tools_left_out": dropped,
+    }
     return kept, scope
 
 
@@ -160,8 +184,11 @@ def _resolve_number(u: UnitInventory, expr: str) -> int | None:
     if expr.isdigit():
         return int(expr)
     name = expr.split(".")[-1]
-    pattern = re.compile(rf"\b(?:const|let|var)\s+{re.escape(name)}\s*(?::\s*\w+\s*)?=\s*(\d+)\b|"
-                         rf"^\s*{re.escape(name)}\s*(?::\s*\w+\s*)?=\s*(\d+)\b", re.M)
+    pattern = re.compile(
+        rf"\b(?:const|let|var)\s+{re.escape(name)}\s*(?::\s*\w+\s*)?=\s*(\d+)\b|"
+        rf"^\s*{re.escape(name)}\s*(?::\s*\w+\s*)?=\s*(\d+)\b",
+        re.MULTILINE,
+    )
     for f in u.files + u.support_files:
         text = f.masked.nocomment if f.masked else (f.py.nocomment if f.py else "")
         match = pattern.search(text)
@@ -206,9 +233,15 @@ def _guarded(u: UnitInventory, path: str, line: int) -> str | None:
     return None
 
 
-def review_project(u: UnitInventory, report: GapReport, *, probe: dict | None = None,
-                   budget_ms: int = ALEXA_LATENCY_BUDGET_MS, tools: list[ToolDef] | None = None,
-                   profile: str | None = None) -> None:
+def review_project(
+    u: UnitInventory,
+    report: GapReport,
+    *,
+    probe: dict | None = None,
+    budget_ms: int = ALEXA_LATENCY_BUDGET_MS,
+    tools: list[ToolDef] | None = None,
+    profile: str | None = None,
+) -> None:
     """Add the ALX overlay for one unit.
 
     `tools` limits the voice checks to the tools Alexa+ will see (see
@@ -224,8 +257,9 @@ def review_project(u: UnitInventory, report: GapReport, *, probe: dict | None = 
         report.add("ALX061", f"transports found: {', '.join(u.transports) or 'none'}", path=manifest)
     if u.era == "stateless":
         hit = (s.get("legacy.reject") or [(manifest, 0)])[0]
-        report.add("ALX060", "the endpoint serves 2026-07-28 only", path=hit[0],
-                   locator=f"line {hit[1]}" if hit[1] else None)
+        report.add(
+            "ALX060", "the endpoint serves 2026-07-28 only", path=hit[0], locator=f"line {hit[1]}" if hit[1] else None
+        )
 
     # -- latency ---------------------------------------------------------------
     if probe is None:
@@ -238,14 +272,17 @@ def review_project(u: UnitInventory, report: GapReport, *, probe: dict | None = 
             if isinstance(p95, (int, float)) and (worst is None or p95 > worst[1]):
                 worst = (method, p95)
         if worst and worst[1] >= budget_ms:
-            report.add("ALX030", f"p95 of {worst[0]} is {worst[1]:.0f} ms (budget {budget_ms} ms)",
-                       path=str(probe.get("subject", "probe")))
+            report.add(
+                "ALX030",
+                f"p95 of {worst[0]} is {worst[1]:.0f} ms (budget {budget_ms} ms)",
+                path=str(probe.get("subject", "probe")),
+            )
     if any("lambda" in h for h in u.hosting):
         report.add("ALX032", "the server runs on AWS Lambda", path=manifest)
 
     # -- tools as voice ----------------------------------------------------------
     for tool in tools:
-        where = dict(path=tool.path, locator=f"line {tool.line} tool {tool.name}")
+        where = {"path": tool.path, "locator": f"line {tool.line} tool {tool.name}"}
         desc = tool.description or ""
         if desc and desc != "<expr>":
             problems = []
@@ -258,19 +295,27 @@ def review_project(u: UnitInventory, report: GapReport, *, probe: dict | None = 
         if _returns_list(tool):
             within, how = voice_page_cap(u, tool)
             if not within:
-                report.add("ALX041", f"`{tool.name}` returns a list ({how}); voice answers present at most "
-                           f"{ALEXA_MAX_OPTIONS} options", **where)
+                report.add(
+                    "ALX041",
+                    f"`{tool.name}` returns a list ({how}); voice answers present at most {ALEXA_MAX_OPTIONS} options",
+                    **where,
+                )
         if tool.name_kind == "literal" and GENERIC_NAME.match(tool.name):
             report.add("ALX042", f"`{tool.name}` is named after an operation, not an intent", **where)
         if tool.ui_resource or tool.api == "registerAppTool":
-            report.add("ALX043", f"`{tool.name}` renders an MCP App; confirm the voice-only path completes "
-                       "the task on a headless device", **where)
+            report.add(
+                "ALX043",
+                f"`{tool.name}` renders an MCP App; confirm the voice-only path completes "
+                "the task on a headless device",
+                **where,
+            )
 
     # -- account linking -----------------------------------------------------------
-    both = lambda k: s.get(k) or u.support_signals.get(k)  # noqa: E731
+    both = lambda k: s.get(k) or u.support_signals.get(k)
     if both("auth.www_authenticate") and both("auth.status_401"):
-        hits = [h for h in (s.get("auth.www_authenticate") or []) if not u.in_import(*h)] or \
-            both("auth.www_authenticate")
+        hits = [h for h in (s.get("auth.www_authenticate") or []) if not u.in_import(*h)] or both(
+            "auth.www_authenticate"
+        )
         guards = [(h, _guarded(u, *h)) for h in hits]
         unguarded = [h for h, g in guards if g is None]
         if unguarded:
@@ -286,8 +331,13 @@ def review_project(u: UnitInventory, report: GapReport, *, probe: dict | None = 
                 tail = f" — a setting the {profile} deployment is expected to turn off; confirm it does"
             else:
                 tail = "; confirm which branch the Alexa deployment takes"
-            report.add("ALX050", f"401 responses carry WWW-Authenticate only when `{guard}` holds" + tail,
-                       severity="info" if (profile or bare) else None, path=hit[0], locator=f"line {hit[1]}")
+            report.add(
+                "ALX050",
+                f"401 responses carry WWW-Authenticate only when `{guard}` holds" + tail,
+                severity="info" if (profile or bare) else None,
+                path=hit[0],
+                locator=f"line {hit[1]}",
+            )
     if both("auth.registration_endpoint"):
         hit = both("auth.registration_endpoint")[0]
         report.add("ALX052", "Dynamic Client Registration is configured", path=hit[0], locator=f"line {hit[1]}")
@@ -296,8 +346,12 @@ def review_project(u: UnitInventory, report: GapReport, *, probe: dict | None = 
         report.add("ALX053", "only `tools/call` without a token gets 401", path=hit[0], locator=f"line {hit[1]}")
     if (both("auth.as_path") or both("auth.oidc_path")) and not both("auth.client_credentials"):
         hit = (both("auth.as_path") or both("auth.oidc_path"))[0]
-        report.add("ALX051", "self-hosted authorization server metadata never mentions client_credentials",
-                   path=hit[0], locator=f"line {hit[1]}")
+        report.add(
+            "ALX051",
+            "self-hosted authorization server metadata never mentions client_credentials",
+            path=hit[0],
+            locator=f"line {hit[1]}",
+        )
 
 
 def _returns_list(tool: ToolDef) -> bool:

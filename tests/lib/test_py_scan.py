@@ -34,10 +34,13 @@ def test_v2_mcpserver_is_recognised(project):
 
 
 def test_third_party_fastmcp_and_lowlevel(tmp_path):
-    assert py_scan.scan(write(tmp_path, "from fastmcp import FastMCP\nmcp = FastMCP('x')\n")).sdk_api == \
-        "fastmcp-thirdparty"
-    assert py_scan.scan(write(tmp_path, "from mcp.server.lowlevel import Server\ns = Server('x')\n")).sdk_api == \
-        "lowlevel"
+    assert (
+        py_scan.scan(write(tmp_path, "from fastmcp import FastMCP\nmcp = FastMCP('x')\n")).sdk_api
+        == "fastmcp-thirdparty"
+    )
+    assert (
+        py_scan.scan(write(tmp_path, "from mcp.server.lowlevel import Server\ns = Server('x')\n")).sdk_api == "lowlevel"
+    )
 
 
 def test_comments_are_blanked_but_offsets_kept():
@@ -53,10 +56,16 @@ def test_syntax_errors_are_reported_not_raised(tmp_path):
 
 
 def test_untyped_parameters_and_limits(tmp_path):
-    facts = py_scan.scan(write(tmp_path, (
-        "from typing import Annotated\nfrom pydantic import Field\n"
-        "from mcp.server.mcpserver import MCPServer\nmcp = MCPServer('x')\n"
-        "@mcp.tool()\ndef find(q, limit: Annotated[int, Field(le=50)] = 5):\n    return q\n")))
+    facts = py_scan.scan(
+        write(
+            tmp_path,
+            (
+                "from typing import Annotated\nfrom pydantic import Field\n"
+                "from mcp.server.mcpserver import MCPServer\nmcp = MCPServer('x')\n"
+                "@mcp.tool()\ndef find(q, limit: Annotated[int, Field(le=50)] = 5):\n    return q\n"
+            ),
+        )
+    )
     tool = facts.tools[0]
     assert tool.schema_kind == "derived-untyped"
     assert tool.list_limit_max == 50

@@ -3,11 +3,11 @@
 | Skill | Does | Needs | Cost tier | Writes |
 |---|---|---|---|---|
 | `mcp-server` | discovers, counts findings per band, routes | a directory | free | nothing |
-| `mcp-discover` | inventory: SDK, era, transports, auth, tools, extensions, hosting, CI | a directory | free | nothing |
-| `mcp-review` | `MCP0xx` static review against a pinned revision; baseline delta | a directory | free | nothing |
+| `mcp-discover` | inventory: SDK, era, transports, auth, tools, extensions, hosting, CI, Registry `server.json` | a directory | free | nothing |
+| `mcp-review` | `MCP0xx` static review against a pinned revision (era, headers and `x-mcp-header`, results, MRTR state, elicitation, tasks); baseline delta | a directory | free | nothing |
 | `mcp-migrate` | plan (TS v1→v2, Python v1→v2, dual-version), diff, apply auto steps | a directory | free to plan, write to apply | the files in the write plan, after confirmation |
-| `mcp-verify` | live probe: discover, legacy handshake, headers, results, 401 + PRM, p50/p95 | a URL (and a token if the server wants one) | probe | nothing |
-| `mcp-auth` | `AUT0xx` static review; live PRM and authorization server metadata | a directory and/or a URL | free / network | nothing |
+| `mcp-verify` | live probe: discover, version negotiation, legacy handshake, headers, results and paged lists, listed tool schemas, 401 + PRM, p50/p95, optionally the Server Card | a URL (and a token if the server wants one) | probe | nothing |
+| `mcp-auth` | `AUT0xx` static review; live PRM and authorization server metadata; references for the auth extensions and security practices | a directory and/or a URL | free / network | nothing |
 | `mcp-alexa` | `ALX0xx` overlay, addon.json validator, tool lock, friction log | a directory; a probe report for latency | free; write for the lock and the log; deploy for `alexa-ai` | `docs/alexa-tools.lock.json`, `docs/FRICTION-LOG.md`, after confirmation |
 | `mcp-ci` | a workflow that gates on review + probe exit codes; workflow lint | a repository | write | `.github/workflows/mcp-conformance.yml` |
 | `mcp-upgrade` | versioning page and SDK registries vs the pin; delta file; next commands | network (or saved copies) | network | `delta-<date>.md`, when asked |

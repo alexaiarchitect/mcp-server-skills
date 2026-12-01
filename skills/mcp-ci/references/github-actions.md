@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 env:
-  MCP_SKILLS_REF: v0.2.0      # plugin tag; pin it (CI005)
+  MCP_SKILLS_REF: v0.3.0      # plugin tag; pin it (CI005)
   MCP_TARGET: "2026-07-28"     # the revision you review against (move it with the upgrade loop)
 ```
 

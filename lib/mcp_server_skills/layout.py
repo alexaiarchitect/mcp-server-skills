@@ -22,9 +22,26 @@ from pathlib import Path
 from . import PY_PACKAGE, TS_EXT_APPS, TS_V1_PACKAGE, TS_V2_PACKAGES
 
 SKIP_DIRS = {
-    "node_modules", ".git", "dist", "build", "out", ".venv", "venv", "env", "__pycache__",
-    ".next", ".turbo", "cdk.out", ".terraform", ".terragrunt-cache", "coverage", ".pytest_cache",
-    ".mypy_cache", ".tox", "site-packages", ".scaffold",
+    "node_modules",
+    ".git",
+    "dist",
+    "build",
+    "out",
+    ".venv",
+    "venv",
+    "env",
+    "__pycache__",
+    ".next",
+    ".turbo",
+    "cdk.out",
+    ".terraform",
+    ".terragrunt-cache",
+    "coverage",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".tox",
+    "site-packages",
+    ".scaffold",
 }
 TS_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs")
 PY_SUFFIX = ".py"
@@ -35,9 +52,9 @@ MAX_FILES = 4000
 @dataclass
 class Dependency:
     name: str
-    declared: str           # as written: "^1.29.0", "catalog:", "workspace:*", ">=1.9"
-    resolved: str | None    # a concrete or minimum version when one can be read
-    source: str             # file it came from
+    declared: str  # as written: "^1.29.0", "catalog:", "workspace:*", ">=1.9"
+    resolved: str | None  # a concrete or minimum version when one can be read
+    source: str  # file it came from
 
     @property
     def major(self) -> int | None:
@@ -50,7 +67,7 @@ class Dependency:
 @dataclass
 class Unit:
     path: Path
-    language: str                    # typescript | python | mixed
+    language: str  # typescript | python | mixed
     manifest: str
     name: str = ""
     deps: dict[str, Dependency] = field(default_factory=dict)
@@ -77,14 +94,16 @@ class Layout:
     addon_files: list[Path]
     node_version: str | None
     repo_root: Path
+    #: MCP Registry `server.json` files (recognised by their `$schema`), as
+    #: `{path, schema, name}`; discovery metadata, reviewed by no rule.
+    registry_files: list[dict] = field(default_factory=list)
 
 
 def walk(root: Path, *, max_depth: int = 8):
     root_depth = len(root.parts)
     count = 0
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")
-                             or d in (".github",))
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".") or d in (".github",))
         if len(Path(dirpath).parts) - root_depth >= max_depth:
             dirnames[:] = []
         for name in sorted(filenames):
@@ -95,6 +114,7 @@ def walk(root: Path, *, max_depth: int = 8):
 
 
 # -- manifests ----------------------------------------------------------------
+
 
 def _read_json(path: Path) -> dict:
     try:
@@ -182,8 +202,14 @@ _PY_REQ = re.compile(r"^\s*([A-Za-z0-9_.\-\[\]]+)\s*((?:[<>=!~]=?|===)\s*[^;#\s,
 def python_deps(unit_dir: Path) -> tuple[dict[str, Dependency], str]:
     deps: dict[str, Dependency] = {}
     manifest = ""
-    for name in ("pyproject.toml", "setup.cfg", "requirements.txt", "requirements-dev.txt",
-                 "requirements.in", "Pipfile"):
+    for name in (
+        "pyproject.toml",
+        "setup.cfg",
+        "requirements.txt",
+        "requirements-dev.txt",
+        "requirements.in",
+        "Pipfile",
+    ):
         path = unit_dir / name
         if not path.is_file():
             continue
@@ -195,9 +221,11 @@ def python_deps(unit_dir: Path) -> tuple[dict[str, Dependency], str]:
         candidates: list[str] = []
         if name == "pyproject.toml":
             candidates = re.findall(r"""["']([A-Za-z0-9_.\-\[\]]+\s*(?:[<>=!~]=?[^"']*)?)["']""", text)
-            candidates += [f"{k}{v.strip()}" for k, v in
-                           re.findall(r"^\s*([A-Za-z0-9_.\-]+)\s*=\s*\"([^\"]*)\"", text, re.M)
-                           if k in (PY_PACKAGE, "fastmcp")]
+            candidates += [
+                f"{k}{v.strip()}"
+                for k, v in re.findall(r"^\s*([A-Za-z0-9_.\-]+)\s*=\s*\"([^\"]*)\"", text, re.MULTILINE)
+                if k in (PY_PACKAGE, "fastmcp")
+            ]
         else:
             candidates = text.splitlines()
         for line in candidates:
@@ -205,8 +233,20 @@ def python_deps(unit_dir: Path) -> tuple[dict[str, Dependency], str]:
             if not match:
                 continue
             pkg = re.sub(r"\[.*\]", "", match.group(1)).lower()
-            if pkg not in (PY_PACKAGE, "fastmcp", "mcp-types", "starlette", "fastapi", "uvicorn",
-                           "mangum", "httpx", "httpx2", "pyjwt", "python-jose", "authlib"):
+            if pkg not in (
+                PY_PACKAGE,
+                "fastmcp",
+                "mcp-types",
+                "starlette",
+                "fastapi",
+                "uvicorn",
+                "mangum",
+                "httpx",
+                "httpx2",
+                "pyjwt",
+                "python-jose",
+                "authlib",
+            ):
                 continue
             spec = (match.group(2) or "").replace(" ", "")
             deps.setdefault(pkg, Dependency(pkg, spec or "*", _min_version(spec), str(path)))
@@ -216,7 +256,7 @@ def python_deps(unit_dir: Path) -> tuple[dict[str, Dependency], str]:
 # -- detection -------------------------------------------------------------------
 
 _TS_MCP_IMPORT = re.compile(r"""['"]@modelcontextprotocol/(?:sdk|server|node|express|hono|fastify|ext-apps)""")
-_PY_MCP_IMPORT = re.compile(r"^\s*(?:from|import)\s+(?:mcp|fastmcp)\b", re.M)
+_PY_MCP_IMPORT = re.compile(r"^\s*(?:from|import)\s+(?:mcp|fastmcp)\b", re.MULTILINE)
 
 
 def _is_test(path: Path, root: Path) -> bool:
@@ -236,6 +276,7 @@ def detect(root: Path) -> Layout:
     workflows: list[Path] = []
     hosting: dict[str, list[str]] = {}
     addons: list[Path] = []
+    registry: list[dict] = []
     all_files: list[Path] = []
     for path in walk(root):
         name = path.name
@@ -249,6 +290,10 @@ def detect(root: Path) -> Layout:
             manifests.append(path)
         if name == "addon.json":
             addons.append(path)
+        if name == "server.json":
+            entry = _registry_entry(path, root)
+            if entry:
+                registry.append(entry)
         for kind, patterns in _HOSTING_FILES.items():
             if any(re.fullmatch(p, name) for p in patterns):
                 hosting.setdefault(kind, []).append(str(path.relative_to(root)))
@@ -306,13 +351,25 @@ def detect(root: Path) -> Layout:
         py_mcp = [f for f in py_files if _PY_MCP_IMPORT.search(_peek(f, 200_000))]
         if not mcp_declared and not ts_mcp and not py_mcp:
             continue
-        language = "mixed" if (ts_mcp or (TS_V1_PACKAGE in deps)) and (py_mcp or PY_PACKAGE in deps) else \
-            "python" if (py_mcp or PY_PACKAGE in deps or "fastmcp" in deps) else "typescript"
+        language = (
+            "mixed"
+            if (ts_mcp or (TS_V1_PACKAGE in deps)) and (py_mcp or PY_PACKAGE in deps)
+            else "python"
+            if (py_mcp or PY_PACKAGE in deps or "fastmcp" in deps)
+            else "typescript"
+        )
         sources = ts_files if language == "typescript" else py_files if language == "python" else files
-        unit = Unit(path=d, language=language, manifest=manifest or "(none)", name=name, deps=deps,
-                    sources=[f for f in sources if not _is_test(f, d)],
-                    test_sources=[f for f in sources if _is_test(f, d)],
-                    workspace_deps=sorted(set(workspace_deps)), engines_node=engines)
+        unit = Unit(
+            path=d,
+            language=language,
+            manifest=manifest or "(none)",
+            name=name,
+            deps=deps,
+            sources=[f for f in sources if not _is_test(f, d)],
+            test_sources=[f for f in sources if _is_test(f, d)],
+            workspace_deps=sorted(set(workspace_deps)),
+            engines_node=engines,
+        )
         units.append(unit)
 
     node_version = None
@@ -322,8 +379,38 @@ def detect(root: Path) -> Layout:
             node_version = nvmrc.read_text(encoding="utf-8").strip().lstrip("v")
             break
     units.sort(key=lambda u: str(u.path))
-    return Layout(root=root, units=units, workflows=workflows, hosting_files=hosting,
-                  addon_files=sorted(addons), node_version=node_version, repo_root=repo_root)
+    return Layout(
+        root=root,
+        units=units,
+        workflows=workflows,
+        hosting_files=hosting,
+        addon_files=sorted(addons),
+        node_version=node_version,
+        repo_root=repo_root,
+        registry_files=sorted(registry, key=lambda e: e["path"]),
+    )
+
+
+def _registry_entry(path: Path, root: Path) -> dict | None:
+    """A `server.json` that names the MCP Registry schema, else None (the file name is common)."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    schema = data.get("$schema") if isinstance(data, dict) else None
+    if (
+        not isinstance(schema, str)
+        or "modelcontextprotocol.io/schemas/" not in schema
+        or not schema.endswith("server.schema.json")
+    ):
+        return None
+    return {
+        "path": str(path.relative_to(root)),
+        "schema": schema,
+        "name": data.get("name"),
+        "remotes": len(data.get("remotes") or []),
+        "packages": len(data.get("packages") or []),
+    }
 
 
 _HOSTING_FILES = {

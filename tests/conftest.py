@@ -61,14 +61,21 @@ def fixtures() -> Path:
 def run_script():
     """Run a plugin script by its path relative to the plugin root."""
 
-    def _run(relative: str, *args: str, cwd: Path | str | None = None,
-             env: dict[str, str] | None = None, timeout: int = 120) -> ScriptRun:
+    def _run(
+        relative: str, *args: str, cwd: Path | str | None = None, env: dict[str, str] | None = None, timeout: int = 120
+    ) -> ScriptRun:
         script = PLUGIN_ROOT / relative
         assert script.is_file(), f"no such script: {script}"
         merged = {**os.environ, **(env or {})}
-        proc = subprocess.run([sys.executable, str(script), *[str(a) for a in args]],
-                              capture_output=True, text=True, cwd=str(cwd) if cwd else None,
-                              timeout=timeout, env=merged)
+        proc = subprocess.run(
+            [sys.executable, str(script), *[str(a) for a in args]],
+            capture_output=True,
+            text=True,
+            cwd=str(cwd) if cwd else None,
+            timeout=timeout,
+            env=merged,
+            check=False,
+        )
         return ScriptRun(proc.returncode, proc.stdout, proc.stderr)
 
     return _run

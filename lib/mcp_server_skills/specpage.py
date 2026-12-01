@@ -19,9 +19,10 @@ from . import KNOWN_REVISIONS, LATEST_VERSIONS, SPEC_TARGET, SPEC_VERSIONING_URL
 from .jsonrpc import http
 
 _CURRENT = re.compile(
-    r"current\W{0,12}\s*protocol\s+version\s+is\W{0,40}?(\d{4}-\d{2}-\d{2})", re.I | re.S)
+    r"current\W{0,12}\s*protocol\s+version\s+is\W{0,40}?(\d{4}-\d{2}-\d{2})", re.IGNORECASE | re.DOTALL
+)
 _ANY_REVISION = re.compile(r"/specification/(\d{4}-\d{2}-\d{2})")
-_DRAFT = re.compile(r"\bdraft\b[^\n]{0,80}?(\d{4}-\d{2}-\d{2})", re.I)
+_DRAFT = re.compile(r"\bdraft\b[^\n]{0,80}?(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
 
 
 def current_revision(page: str) -> str | None:
@@ -44,8 +45,12 @@ def fetch_versioning(url: str = SPEC_VERSIONING_URL, timeout: float = 20.0) -> t
     return reply.body, None
 
 
-NPM_PACKAGES = ("@modelcontextprotocol/sdk", "@modelcontextprotocol/server", "@modelcontextprotocol/node",
-                "@modelcontextprotocol/ext-apps")
+NPM_PACKAGES = (
+    "@modelcontextprotocol/sdk",
+    "@modelcontextprotocol/server",
+    "@modelcontextprotocol/node",
+    "@modelcontextprotocol/ext-apps",
+)
 
 
 def fetch_latest_versions(timeout: float = 20.0) -> tuple[dict[str, str], list[str]]:
@@ -79,25 +84,40 @@ def newer_versions(observed: dict[str, str]) -> dict[str, tuple[str, str]]:
     return out
 
 
-def delta_markdown(*, pinned: str, live: str | None, newer: dict[str, tuple[str, str]],
-                   source: str, today: str | None = None) -> str:
+def delta_markdown(
+    *, pinned: str, live: str | None, newer: dict[str, tuple[str, str]], source: str, today: str | None = None
+) -> str:
     today = today or date.today().isoformat()
-    lines = [f"# MCP upgrade delta {today}", "",
-             f"- Pinned revision: `{pinned}`",
-             f"- Current revision on the versioning page: `{live or 'unknown'}` (read from {source})", ""]
+    lines = [
+        f"# MCP upgrade delta {today}",
+        "",
+        f"- Pinned revision: `{pinned}`",
+        f"- Current revision on the versioning page: `{live or 'unknown'}` (read from {source})",
+        "",
+    ]
     if live and live != pinned and live > pinned:
-        lines += [f"## Protocol: {pinned} -> {live}", "",
-                  f"Read the changelog first: {changelog_url(live)}", "",
-                  "Then, in order:", "",
-                  f"1. Re-review against the new revision and keep the old report as the baseline:",
-                  f"   `lint_server.py <project> --target {live} --baseline review-{pinned}.json --json`",
-                  "2. Plan only what the delta needs: `plan_migration.py <project> --target "
-                  f"{live} --json`",
-                  "3. Apply the auto steps after confirmation, hand-apply the guided ones.",
-                  "4. Verify both eras: `probe.py <url> --legacy`.", ""]
+        lines += [
+            f"## Protocol: {pinned} -> {live}",
+            "",
+            f"Read the changelog first: {changelog_url(live)}",
+            "",
+            "Then, in order:",
+            "",
+            "1. Re-review against the new revision and keep the old report as the baseline:",
+            f"   `lint_server.py <project> --target {live} --baseline review-{pinned}.json --json`",
+            f"2. Plan only what the delta needs: `plan_migration.py <project> --target {live} --json`",
+            "3. Apply the auto steps after confirmation, hand-apply the guided ones.",
+            "4. Verify both eras: `probe.py <url> --legacy`.",
+            "",
+        ]
         if live not in KNOWN_REVISIONS:
-            lines += [f"> `{live}` is newer than every revision this plugin's rules know. Findings tied to "
-                      f"{SPEC_TARGET} still apply; new requirements need new rules in a newer plugin release.", ""]
+            lines += [
+                (
+                    f"> `{live}` is newer than every revision this plugin's rules know. Findings tied to "
+                    f"{SPEC_TARGET} still apply; new requirements need new rules in a newer plugin release."
+                ),
+                "",
+            ]
     else:
         lines += ["## Protocol: no change", "", f"`{pinned}` is still the current revision.", ""]
     if newer:

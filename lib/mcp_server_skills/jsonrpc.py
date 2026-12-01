@@ -22,13 +22,28 @@ from itertools import count
 from urllib.parse import urlparse
 
 from . import (
-    HEADER_METHOD, HEADER_NAME, HEADER_PROTOCOL_VERSION, HEADER_SESSION, META_CLIENT_CAPABILITIES,
-    META_CLIENT_INFO, META_PROTOCOL_VERSION, MCP_NAME_METHODS, SPEC_LEGACY, SPEC_TARGET, __version__,
+    HEADER_METHOD,
+    HEADER_NAME,
+    HEADER_PROTOCOL_VERSION,
+    HEADER_SESSION,
+    MCP_NAME_METHODS,
+    META_CLIENT_CAPABILITIES,
+    META_CLIENT_INFO,
+    META_PROTOCOL_VERSION,
+    SPEC_LEGACY,
+    SPEC_TARGET,
+    __version__,
 )
 
 CLIENT_INFO = {"name": "mcp-server-skills-probe", "version": __version__}
 USER_AGENT = f"mcp-server-skills/{__version__} (+https://github.com/alexaiarchitect/mcp-server-skills)"
 _ids = count(1)
+_sent = [0]
+
+
+def requests_sent() -> int:
+    """How many HTTP requests this process has issued through :func:`http`."""
+    return _sent[0]
 
 
 @dataclass
@@ -37,9 +52,9 @@ class Reply:
     headers: dict[str, str]
     body: str
     elapsed_ms: float
-    message: dict | None = None      # the JSON-RPC response object, if one was read
+    message: dict | None = None  # the JSON-RPC response object, if one was read
     content_type: str = ""
-    error: str | None = None         # transport-level failure (DNS, TLS, timeout)
+    error: str | None = None  # transport-level failure (DNS, TLS, timeout)
     sse: bool = False
 
     @property
@@ -55,7 +70,7 @@ class Reply:
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 
@@ -67,10 +82,13 @@ def _opener(url: str) -> urllib.request.OpenerDirector:
     return urllib.request.build_opener(*handlers)
 
 
-def http(url: str, *, method: str = "GET", body: bytes | None = None, headers: dict | None = None,
-         timeout: float = 15.0) -> Reply:
-    request = urllib.request.Request(url, data=body, method=method,
-                                     headers={"User-Agent": USER_AGENT, **(headers or {})})
+def http(
+    url: str, *, method: str = "GET", body: bytes | None = None, headers: dict | None = None, timeout: float = 15.0
+) -> Reply:
+    request = urllib.request.Request(
+        url, data=body, method=method, headers={"User-Agent": USER_AGENT, **(headers or {})}
+    )
+    _sent[0] += 1
     started = time.perf_counter()
     try:
         with _opener(url).open(request, timeout=timeout) as response:
@@ -114,9 +132,17 @@ def _parse_message(reply: Reply, request_id: object) -> None:
             reply.message = None
 
 
-def modern_request(url: str, method: str, params: dict | None = None, *, token: str | None = None,
-                   version: str = SPEC_TARGET, header_overrides: dict | None = None,
-                   drop_headers: tuple[str, ...] = (), timeout: float = 15.0) -> Reply:
+def modern_request(
+    url: str,
+    method: str,
+    params: dict | None = None,
+    *,
+    token: str | None = None,
+    version: str = SPEC_TARGET,
+    header_overrides: dict | None = None,
+    drop_headers: tuple[str, ...] = (),
+    timeout: float = 15.0,
+) -> Reply:
     request_id = next(_ids)
     params = dict(params or {})
     params["_meta"] = {
@@ -166,25 +192,44 @@ class LegacySession:
 
     def initialize(self) -> Reply:
         request_id = next(_ids)
-        body = {"jsonrpc": "2.0", "id": request_id, "method": "initialize", "params": {
-            "protocolVersion": self.version, "capabilities": {}, "clientInfo": CLIENT_INFO}}
-        reply = http(self.url, method="POST", body=json.dumps(body).encode(),
-                     headers=self._headers(after_init=False), timeout=self.timeout)
+        body = {
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "method": "initialize",
+            "params": {"protocolVersion": self.version, "capabilities": {}, "clientInfo": CLIENT_INFO},
+        }
+        reply = http(
+            self.url,
+            method="POST",
+            body=json.dumps(body).encode(),
+            headers=self._headers(after_init=False),
+            timeout=self.timeout,
+        )
         _parse_message(reply, request_id)
         result = reply.result or {}
         self.negotiated = result.get("protocolVersion")
         self.session_id = reply.header(HEADER_SESSION) or self.session_id
         if reply.result is not None:
             note = {"jsonrpc": "2.0", "method": "notifications/initialized"}
-            http(self.url, method="POST", body=json.dumps(note).encode(),
-                 headers=self._headers(after_init=True), timeout=self.timeout)
+            http(
+                self.url,
+                method="POST",
+                body=json.dumps(note).encode(),
+                headers=self._headers(after_init=True),
+                timeout=self.timeout,
+            )
         return reply
 
     def request(self, method: str, params: dict | None = None) -> Reply:
         request_id = next(_ids)
         body = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}}
-        reply = http(self.url, method="POST", body=json.dumps(body).encode(),
-                     headers=self._headers(after_init=True), timeout=self.timeout)
+        reply = http(
+            self.url,
+            method="POST",
+            body=json.dumps(body).encode(),
+            headers=self._headers(after_init=True),
+            timeout=self.timeout,
+        )
         _parse_message(reply, request_id)
         return reply
 

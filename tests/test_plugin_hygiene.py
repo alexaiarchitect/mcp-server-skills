@@ -29,12 +29,25 @@ LIB_MODULES = sorted((PLUGIN_ROOT / "lib" / "mcp_server_skills").glob("*.py"))
 FINDINGS_DOC = PLUGIN_ROOT / "skills" / "mcp-server" / "references" / "findings.md"
 
 EXPECTED_SKILLS = {
-    "mcp-server", "mcp-discover", "mcp-review", "mcp-migrate", "mcp-verify",
-    "mcp-auth", "mcp-alexa", "mcp-ci", "mcp-upgrade",
+    "mcp-server",
+    "mcp-discover",
+    "mcp-review",
+    "mcp-migrate",
+    "mcp-verify",
+    "mcp-auth",
+    "mcp-alexa",
+    "mcp-ci",
+    "mcp-upgrade",
 }
 #: Scripts that write files; each must offer --dry-run.
-WRITERS = {"plan_migration.py", "apply_codemod.py", "tools_lock.py", "friction_log.py",
-           "gen_workflow.py", "check_spec.py"}
+WRITERS = {
+    "plan_migration.py",
+    "apply_codemod.py",
+    "tools_lock.py",
+    "friction_log.py",
+    "gen_workflow.py",
+    "check_spec.py",
+}
 ID_PATTERN = re.compile(r"\b(?:DSC|MCP|AUT|ALX|PRB|MIG|CI|UPG)\d{3}\b")
 
 
@@ -46,6 +59,7 @@ def frontmatter(path: Path) -> dict[str, str]:
 
 
 # -- structure -------------------------------------------------------------
+
 
 def test_the_expected_skills_are_all_present():
     assert {p.name for p in SKILLS} == EXPECTED_SKILLS
@@ -94,6 +108,7 @@ def test_the_version_is_the_same_everywhere():
 
 
 # -- SKILL.md --------------------------------------------------------------
+
 
 @pytest.mark.parametrize("skill", SKILL_FILES, ids=lambda p: p.parent.name)
 def test_every_skill_has_valid_frontmatter_named_after_its_directory(skill):
@@ -170,7 +185,23 @@ def test_no_bare_skill_dir_placeholder_survives(document):
     assert offenders == []
 
 
+def test_the_version_in_docs_and_generated_workflows_follows_the_release():
+    sys.path.insert(0, str(PLUGIN_ROOT / "lib"))
+    from mcp_server_skills import __version__
+
+    for relative in (
+        "skills/mcp-ci/SKILL.md",
+        "skills/mcp-ci/references/github-actions.md",
+        "skills/mcp-ci/scripts/gen_workflow.py",
+    ):
+        assert f"v{__version__}" in (PLUGIN_ROOT / relative).read_text(), f"{relative} pins another tag"
+    probe_doc = (PLUGIN_ROOT / "skills/mcp-verify/references/probe-checks.md").read_text()
+    assert f'"version":"{__version__}"' in probe_doc, "probe-checks.md shows another client version"
+    assert f"## {__version__}" in (PLUGIN_ROOT / "CHANGELOG.md").read_text()
+
+
 # -- references ------------------------------------------------------------
+
 
 @pytest.mark.parametrize("reference", REFERENCES, ids=lambda p: f"{p.parent.parent.name}/{p.name}")
 def test_every_reference_cites_its_sources(reference):
@@ -187,9 +218,12 @@ def test_references_are_substantial_but_not_sprawling(reference):
 
 # -- scripts ---------------------------------------------------------------
 
+
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: f"{p.parent.parent.name}/{p.name}")
 def test_every_script_has_help_and_a_docstring(script):
-    result = subprocess.run([sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        [sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60, check=False
+    )
     assert result.returncode == 0, result.stderr
     assert len(result.stdout) > 300, "the help text should explain why, not just how"
     assert script.read_text(encoding="utf-8").split("\n", 1)[1].lstrip().startswith('"""')
@@ -197,13 +231,17 @@ def test_every_script_has_help_and_a_docstring(script):
 
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: f"{p.parent.parent.name}/{p.name}")
 def test_every_script_speaks_json(script):
-    result = subprocess.run([sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        [sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60, check=False
+    )
     assert "--json" in result.stdout
 
 
 @pytest.mark.parametrize("script", [s for s in SCRIPTS if s.name in WRITERS], ids=lambda p: p.name)
 def test_every_writer_has_a_dry_run(script):
-    result = subprocess.run([sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        [sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60, check=False
+    )
     assert "--dry-run" in result.stdout
 
 
@@ -280,6 +318,7 @@ def test_the_readers_never_execute_project_code():
 
 # -- findings --------------------------------------------------------------
 
+
 def _catalog():
     sys.path.insert(0, str(PLUGIN_ROOT / "lib"))
     from mcp_server_skills.catalog import CATALOG
@@ -288,7 +327,7 @@ def _catalog():
 
 
 def test_every_catalog_id_is_documented_and_vice_versa():
-    documented = set(re.findall(r"^\| `([A-Z]+\d{3})` \|", FINDINGS_DOC.read_text(encoding="utf-8"), re.M))
+    documented = set(re.findall(r"^\| `([A-Z]+\d{3})` \|", FINDINGS_DOC.read_text(encoding="utf-8"), re.MULTILINE))
     assert documented == set(_catalog()), {
         "undocumented": sorted(set(_catalog()) - documented),
         "documented but not in the catalog": sorted(documented - set(_catalog())),
@@ -296,7 +335,7 @@ def test_every_catalog_id_is_documented_and_vice_versa():
 
 
 def test_the_documented_severity_matches_the_catalog():
-    rows = re.findall(r"^\| `([A-Z]+\d{3})` \| (\w+) \|", FINDINGS_DOC.read_text(encoding="utf-8"), re.M)
+    rows = re.findall(r"^\| `([A-Z]+\d{3})` \| (\w+) \|", FINDINGS_DOC.read_text(encoding="utf-8"), re.MULTILINE)
     catalog = _catalog()
     for fid, severity in rows:
         assert catalog[fid].severity == severity, fid
@@ -326,6 +365,7 @@ def test_every_catalog_entry_has_a_fix_and_an_https_source():
 
 
 # -- evals -----------------------------------------------------------------
+
 
 def test_plugin_evals_have_the_expected_grammar():
     evals = PLUGIN_ROOT / "plugin-evals"

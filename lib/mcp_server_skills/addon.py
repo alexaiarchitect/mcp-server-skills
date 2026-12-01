@@ -20,16 +20,25 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import (
-    ALEXA_ALT_TEXT_MAX, ALEXA_CAROUSEL_SIZE, ALEXA_COUNTRIES_AVAILABLE, ALEXA_EXAMPLE_PHRASE_MAX,
-    ALEXA_EXAMPLE_PHRASES, ALEXA_FULL_DESCRIPTION_MAX, ALEXA_ICON_SIZES, ALEXA_MEDIA_EXTENSIONS,
-    ALEXA_NAME_MAX, ALEXA_SHORT_DESCRIPTION_MAX,
+    ALEXA_ALT_TEXT_MAX,
+    ALEXA_CAROUSEL_SIZE,
+    ALEXA_COUNTRIES_AVAILABLE,
+    ALEXA_EXAMPLE_PHRASE_MAX,
+    ALEXA_EXAMPLE_PHRASES,
+    ALEXA_FULL_DESCRIPTION_MAX,
+    ALEXA_ICON_SIZES,
+    ALEXA_MEDIA_EXTENSIONS,
+    ALEXA_NAME_MAX,
+    ALEXA_SHORT_DESCRIPTION_MAX,
 )
 from .report import GapReport
 
 LOCALE = re.compile(r"^[a-z]{2,3}-[A-Z]{2}$")
 #: Words that read as developer jargon in a store listing. Tool names are added per project.
-JARGON = re.compile(r"\b(JSON|API|endpoint|MCP|tool[_ ]?call|schema|payload|JSON-RPC|OAuth|token|"
-                    r"[a-z]+_[a-z_]+)\b")
+JARGON = re.compile(
+    r"\b(JSON|API|endpoint|MCP|tool[_ ]?call|schema|payload|JSON-RPC|OAuth|token|"
+    r"[a-z]+_[a-z_]+)\b"
+)
 
 
 def _https(url: object) -> bool:
@@ -63,20 +72,27 @@ def validate(doc: dict, report: GapReport, path: str, *, tool_names: tuple[str, 
     """Check `doc`; add `ALX0xx` findings; return a summary for the report's Found block."""
     summary: dict = {"locales": [], "countries": [], "endpoints": endpoints(doc)}
     if str(doc.get("manifestVersion")) != "1.0":
-        report.add("ALX003", f"manifestVersion is {doc.get('manifestVersion')!r}", path=path,
-                   locator="manifestVersion")
+        report.add("ALX003", f"manifestVersion is {doc.get('manifestVersion')!r}", path=path, locator="manifestVersion")
     listing = doc.get("storeListing") or {}
     countries = listing.get("distributionCountries")
     if not isinstance(countries, list) or not countries:
-        report.add("ALX010", "storeListing.distributionCountries is missing or empty", path=path,
-                   locator="storeListing.distributionCountries")
+        report.add(
+            "ALX010",
+            "storeListing.distributionCountries is missing or empty",
+            path=path,
+            locator="storeListing.distributionCountries",
+        )
     else:
         summary["countries"] = countries
         for country in countries:
             if country not in ALEXA_COUNTRIES_AVAILABLE:
-                report.add("ALX011", f"{country!r} is listed; the MCP toolkit is documented as available in "
-                           f"{', '.join(ALEXA_COUNTRIES_AVAILABLE)}", path=path,
-                           locator="storeListing.distributionCountries")
+                report.add(
+                    "ALX011",
+                    f"{country!r} is listed; the MCP toolkit is documented as available in "
+                    f"{', '.join(ALEXA_COUNTRIES_AVAILABLE)}",
+                    path=path,
+                    locator="storeListing.distributionCountries",
+                )
     locales = listing.get("locales")
     if not isinstance(locales, dict) or not locales:
         report.add("ALX012", "storeListing.locales is missing or empty", path=path, locator="storeListing.locales")
@@ -92,15 +108,22 @@ def validate(doc: dict, report: GapReport, path: str, *, tool_names: tuple[str, 
             continue
         name = (entry.get("name") or {}).get("value") if isinstance(entry.get("name"), dict) else entry.get("name")
         if not isinstance(name, str) or not name.strip() or len(name) > ALEXA_NAME_MAX:
-            report.add("ALX013", f"name is {name!r}" + (f" ({len(name)} chars)" if isinstance(name, str) else ""),
-                       path=path, locator=f"{where}.name.value")
-        for key, limit, fid in (("shortDescription", ALEXA_SHORT_DESCRIPTION_MAX, "ALX014"),
-                                ("fullDescription", ALEXA_FULL_DESCRIPTION_MAX, "ALX015")):
+            report.add(
+                "ALX013",
+                f"name is {name!r}" + (f" ({len(name)} chars)" if isinstance(name, str) else ""),
+                path=path,
+                locator=f"{where}.name.value",
+            )
+        for key, limit, fid in (
+            ("shortDescription", ALEXA_SHORT_DESCRIPTION_MAX, "ALX014"),
+            ("fullDescription", ALEXA_FULL_DESCRIPTION_MAX, "ALX015"),
+        ):
             value = entry.get(key)
             if not isinstance(value, str) or not value.strip() or len(value) > limit:
                 size = f" ({len(value)} chars, limit {limit})" if isinstance(value, str) and value else ""
-                report.add(fid, f"{key} is {'missing' if not value else 'too long'}{size}", path=path,
-                           locator=f"{where}.{key}")
+                report.add(
+                    fid, f"{key} is {'missing' if not value else 'too long'}{size}", path=path, locator=f"{where}.{key}"
+                )
         phrases = entry.get("examplePhrases")
         low, high = ALEXA_EXAMPLE_PHRASES
         if not isinstance(phrases, list):
@@ -109,24 +132,37 @@ def validate(doc: dict, report: GapReport, path: str, *, tool_names: tuple[str, 
         else:
             distinct = {p.strip().lower() for p in phrases if isinstance(p, str) and p.strip()}
             if len(distinct) < low or len(phrases) > high:
-                report.add("ALX016", f"{len(phrases)} phrase(s), {len(distinct)} distinct; need {low}-{high}",
-                           path=path, locator=f"{where}.examplePhrases")
+                report.add(
+                    "ALX016",
+                    f"{len(phrases)} phrase(s), {len(distinct)} distinct; need {low}-{high}",
+                    path=path,
+                    locator=f"{where}.examplePhrases",
+                )
             for i, phrase in enumerate(phrases):
                 if not isinstance(phrase, str) or len(phrase) > ALEXA_EXAMPLE_PHRASE_MAX:
-                    report.add("ALX016", f"phrase {i + 1} is longer than {ALEXA_EXAMPLE_PHRASE_MAX} characters",
-                               path=path, locator=f"{where}.examplePhrases[{i}]")
+                    report.add(
+                        "ALX016",
+                        f"phrase {i + 1} is longer than {ALEXA_EXAMPLE_PHRASE_MAX} characters",
+                        path=path,
+                        locator=f"{where}.examplePhrases[{i}]",
+                    )
         privacy = entry.get("privacyAndCompliance") or {}
         for key in ("privacyPolicyUrl", "termsOfUseUrl"):
             if not _https(privacy.get(key)):
-                report.add("ALX017", f"{key} is {privacy.get(key)!r}", path=path,
-                           locator=f"{where}.privacyAndCompliance.{key}")
+                report.add(
+                    "ALX017", f"{key} is {privacy.get(key)!r}", path=path, locator=f"{where}.privacyAndCompliance.{key}"
+                )
         media = entry.get("mediaAssets") or {}
         icons = (media.get("icons") or {}).get("light") or []
         sizes = {i.get("size") for i in icons if isinstance(i, dict)}
         missing = [s for s in ALEXA_ICON_SIZES if s not in sizes]
         if missing:
-            report.add("ALX018", f"missing light icon size(s): {', '.join(missing)}", path=path,
-                       locator=f"{where}.mediaAssets.icons.light")
+            report.add(
+                "ALX018",
+                f"missing light icon size(s): {', '.join(missing)}",
+                path=path,
+                locator=f"{where}.mediaAssets.icons.light",
+            )
         for i, icon in enumerate(icons):
             _media_uri(report, path, f"{where}.mediaAssets.icons.light[{i}]", icon)
         carousel = media.get("carouselImages") or []
@@ -137,15 +173,21 @@ def validate(doc: dict, report: GapReport, path: str, *, tool_names: tuple[str, 
             _media_uri(report, path, loc, image)
             if isinstance(image, dict):
                 if image.get("size") != ALEXA_CAROUSEL_SIZE:
-                    report.add("ALX019", f"carousel size {image.get('size')!r}, expected {ALEXA_CAROUSEL_SIZE}",
-                               path=path, locator=loc)
+                    report.add(
+                        "ALX019",
+                        f"carousel size {image.get('size')!r}, expected {ALEXA_CAROUSEL_SIZE}",
+                        path=path,
+                        locator=loc,
+                    )
                 alt = image.get("altText")
                 if not isinstance(alt, str) or not alt.strip() or len(alt) > ALEXA_ALT_TEXT_MAX:
                     report.add("ALX019", "altText missing or longer than 250 characters", path=path, locator=loc)
-        customer_text = " ".join(str(x) for x in [name, entry.get("shortDescription"),
-                                                   entry.get("fullDescription"), *phrases] if x)
-        hits = sorted({m.group(0) for m in JARGON.finditer(customer_text)} |
-                      {t for t in jargon_words if t and t in customer_text})
+        customer_text = " ".join(
+            str(x) for x in [name, entry.get("shortDescription"), entry.get("fullDescription"), *phrases] if x
+        )
+        hits = sorted(
+            {m.group(0) for m in JARGON.finditer(customer_text)} | {t for t in jargon_words if t and t in customer_text}
+        )
         if hits:
             report.add("ALX022", f"customer-facing text mentions {', '.join(hits[:6])}", path=path, locator=where)
     eps = summary["endpoints"]

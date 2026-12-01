@@ -49,7 +49,9 @@ progress first: a server modern clients cannot reach beats a missing cache
 hint, which beats a missing CI gate.
 
 Before a `probe` option, name the URL and the number of requests: `--n 20`
-over three methods with `--legacy` is about 80 requests.
+with `--legacy` is 71 (`11 + 3n`), plus a few more when a token is given, the
+tool list is paged or `--server-card` is set. The report states the exact
+figure afterwards as `discovered.requests_sent`.
 
 ## 4. Confirm
 

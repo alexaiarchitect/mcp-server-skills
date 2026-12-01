@@ -24,8 +24,9 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
-from typing import Any, Iterable, Literal
+from typing import Any, Literal
 
 SCHEMA = "mcp-server-skills.gap-report/1"
 
@@ -124,7 +125,7 @@ def _relative(path: str, base: str | None) -> str:
     if full == root:
         return ""
     if full.startswith(root.rstrip(os.sep) + os.sep):
-        return full[len(root.rstrip(os.sep)) + 1:]
+        return full[len(root.rstrip(os.sep)) + 1 :]
     return path
 
 
@@ -172,9 +173,18 @@ class GapReport:
     rollup: dict[str, int] = field(default_factory=dict)
 
     # -- building -------------------------------------------------------
-    def add(self, id: str, message: str, *, severity: Severity | None = None,
-            area: str | None = None, path: str | None = None, locator: str | None = None,
-            fix: str | None = None, source: str | None = None) -> Finding:
+    def add(
+        self,
+        id: str,
+        message: str,
+        *,
+        severity: Severity | None = None,
+        area: str | None = None,
+        path: str | None = None,
+        locator: str | None = None,
+        fix: str | None = None,
+        source: str | None = None,
+    ) -> Finding:
         """Add a finding; anything not given comes from the catalog entry."""
         from .catalog import lookup
 
@@ -213,9 +223,11 @@ class GapReport:
 
     @property
     def summary(self) -> dict[str, int]:
-        out = {"errors": self.count("error") + self.rollup.get("errors", 0),
-               "warnings": self.count("warn") + self.rollup.get("warnings", 0),
-               "infos": self.count("info") + self.rollup.get("infos", 0)}
+        out = {
+            "errors": self.count("error") + self.rollup.get("errors", 0),
+            "warnings": self.count("warn") + self.rollup.get("warnings", 0),
+            "infos": self.count("info") + self.rollup.get("infos", 0),
+        }
         if self.gaps:
             out["gaps"] = len(self.gaps)
         return out
@@ -227,8 +239,7 @@ class GapReport:
         return [f.id for f in self.findings]
 
     def sorted_findings(self) -> list[Finding]:
-        return sorted(self.findings, key=lambda f: (_SEVERITY_ORDER[f.severity], f.id,
-                                                    f.path or "", f.locator or ""))
+        return sorted(self.findings, key=lambda f: (_SEVERITY_ORDER[f.severity], f.id, f.path or "", f.locator or ""))
 
     # -- rendering ------------------------------------------------------
     def to_dict(self) -> dict[str, Any]:
@@ -289,8 +300,9 @@ class GapReport:
         s = self.summary
         tail = f", {s['gaps']} gap(s)" if s.get("gaps") else ""
         scope = " across the review bands above" if self.rollup else ""
-        lines.append(f"_Summary: {s['errors']} error(s), {s['warnings']} warning(s), "
-                     f"{s['infos']} note(s){tail}{scope}._")
+        lines.append(
+            f"_Summary: {s['errors']} error(s), {s['warnings']} warning(s), {s['infos']} note(s){tail}{scope}._"
+        )
         return "\n".join(lines)
 
     def render(self, fmt: str) -> str:
@@ -317,8 +329,11 @@ def render_mapping(data: dict[str, Any], depth: int = 0) -> list[str]:
                 lines.append(f"{pad}- **{key}**: {len(value)} item(s)")
                 for item in value:
                     if isinstance(item, dict):
-                        inline = ", ".join(f"{k}={v}" for k, v in item.items()
-                                           if not isinstance(v, (dict, list)) and v not in (None, ""))
+                        inline = ", ".join(
+                            f"{k}={v}"
+                            for k, v in item.items()
+                            if not isinstance(v, (dict, list)) and v not in (None, "")
+                        )
                         lines.append(f"{pad}  - {inline}")
                         nested = {k: v for k, v in item.items() if isinstance(v, (dict, list))}
                         if nested:
@@ -344,33 +359,43 @@ def exit_code_for(report: GapReport, *, strict: bool = False, inconclusive: bool
 
 # -- baselines ----------------------------------------------------------------
 
+
 def load_findings(path: str) -> list[Finding]:
     """Read the findings of a previously saved `--json` report."""
     with open(path, encoding="utf-8") as handle:
         data = json.load(handle)
     out: list[Finding] = []
     for raw in data.get("findings", []):
-        out.append(Finding(
-            id=raw["id"], severity=raw.get("severity", "info"), area=raw.get("area", ""),
-            message=raw.get("message", ""), path=raw.get("path") or raw.get("file"),
-            locator=raw.get("locator"), fix=raw.get("fix"), source=raw.get("source"), line=raw.get("line"),
-        ))
+        out.append(
+            Finding(
+                id=raw["id"],
+                severity=raw.get("severity", "info"),
+                area=raw.get("area", ""),
+                message=raw.get("message", ""),
+                path=raw.get("path") or raw.get("file"),
+                locator=raw.get("locator"),
+                fix=raw.get("fix"),
+                source=raw.get("source"),
+                line=raw.get("line"),
+            )
+        )
     return out
 
 
-def diff_findings(before: Iterable[Finding], after: Iterable[Finding],
-                  *, relative_to: str | None = None) -> dict[str, list[str]]:
+def diff_findings(
+    before: Iterable[Finding], after: Iterable[Finding], *, relative_to: str | None = None
+) -> dict[str, list[str]]:
     """Which findings are new, resolved and unchanged between two reports.
 
     Findings are matched on id, path relative to the subject, and locator, so
     the same project reviewed from two checkouts still lines up.
     """
+
     def keyed(items: Iterable[Finding]) -> dict[tuple[str, str, str], Finding]:
-        return {(f.id, _relative(f.path or "", relative_to) or (f.path or ""), f.locator or ""): f
-                for f in items}
+        return {(f.id, _relative(f.path or "", relative_to) or (f.path or ""), f.locator or ""): f for f in items}
 
     old, new = keyed(before), keyed(after)
-    label = lambda k: " ".join(part for part in k if part)  # noqa: E731
+    label = lambda k: " ".join(part for part in k if part)
     return {
         "new": sorted(label(k) for k in new.keys() - old.keys()),
         "resolved": sorted(label(k) for k in old.keys() - new.keys()),

@@ -223,9 +223,12 @@ def calls(m: Masked, callee_pattern: str) -> list[Call]:
         close = matching(m.code, open_pos)
         if close == -1:
             continue
-        callee = re.sub(r"\s+", "", m.code[match.start():open_pos])
-        found.append(Call(callee, match.start(), open_pos, close, m.line_of(match.start()),
-                          split_top(m.code, open_pos + 1, close)))
+        callee = re.sub(r"\s+", "", m.code[match.start() : open_pos])
+        found.append(
+            Call(
+                callee, match.start(), open_pos, close, m.line_of(match.start()), split_top(m.code, open_pos + 1, close)
+            )
+        )
     return found
 
 
@@ -239,7 +242,7 @@ def string_value(m: Masked, start: int, end: int) -> str | None:
         ps, pe = trim(m.code, part_s, part_e)
         if pe - ps < 2 or m.code[ps] not in "\"'`" or m.code[pe - 1] != m.code[ps]:
             return None
-        inner = m.text[ps + 1:pe - 1]
+        inner = m.text[ps + 1 : pe - 1]
         if m.code[ps] == "`" and "${" in inner:
             return None
         pieces.append(inner)
@@ -288,7 +291,7 @@ def object_entries(m: Masked, start: int, end: int) -> dict[str, tuple[int, int]
             continue
         raw_key = key_match.group(1)
         if raw_key[0] in "\"'":
-            key = m.text[ps + 1:ps + len(raw_key) - 1]
+            key = m.text[ps + 1 : ps + len(raw_key) - 1]
         else:
             key = raw_key
         after = ps + key_match.end()
@@ -302,10 +305,11 @@ def object_entries(m: Masked, start: int, end: int) -> dict[str, tuple[int, int]
 
 
 def source_of(m: Masked, span: tuple[int, int]) -> str:
-    return m.text[span[0]:span[1]]
+    return m.text[span[0] : span[1]]
 
 
 # -- imports -----------------------------------------------------------------
+
 
 @dataclass
 class Import:
@@ -323,7 +327,7 @@ _EXPORT_FROM = re.compile(r"\bexport\s+(?:type\s+)?[\w$*{}\s,]+?\s+from\s*(['\"]
 
 def _module_at(m: Masked, quote_pos: int) -> str:
     end = m.text.find(m.text[quote_pos], quote_pos + 1)
-    return m.text[quote_pos + 1:end] if end != -1 else ""
+    return m.text[quote_pos + 1 : end] if end != -1 else ""
 
 
 def imports(m: Masked) -> list[Import]:
@@ -332,8 +336,7 @@ def imports(m: Masked) -> list[Import]:
         names_raw = match.group(2)
         names = [n.strip().split(" as ")[-1].strip() for n in re.split(r"[{},]", names_raw) if n.strip()]
         names = [re.sub(r"^type\s+", "", n) for n in names]
-        found.append(Import(_module_at(m, match.end() - 1), names, m.line_of(match.start()),
-                            bool(match.group(1))))
+        found.append(Import(_module_at(m, match.end() - 1), names, m.line_of(match.start()), bool(match.group(1))))
     for regex in (_IMPORT_BARE, _DYNAMIC, _EXPORT_FROM):
         for match in regex.finditer(m.code):
             found.append(Import(_module_at(m, match.end() - 1), [], m.line_of(match.start())))
@@ -342,16 +345,17 @@ def imports(m: Masked) -> list[Import]:
 
 # -- MCP readers ---------------------------------------------------------------
 
+
 @dataclass
 class ToolDef:
     name: str
     path: str
     line: int
-    api: str                      # registerTool | registerAppTool | tool-variadic | decorator | literal
-    name_kind: str = "literal"    # literal | expr
+    api: str  # registerTool | registerAppTool | tool-variadic | decorator | literal
+    name_kind: str = "literal"  # literal | expr
     description: str | None = None
     has_input_schema: bool = False
-    schema_kind: str = "none"     # zod-object | raw-shape | json | derived | expr | none
+    schema_kind: str = "none"  # zod-object | raw-shape | json | derived | expr | none
     schema_source: str = ""
     has_output_schema: bool = False
     annotations: list[str] = field(default_factory=list)
@@ -372,13 +376,23 @@ class ToolDef:
     #: Page sizes the handler passes to its data source (`limit: 5`,
     #: `limit: MAX_VOICE_OPTIONS`), as written; resolved by the caller.
     page_sizes: list[str] = field(default_factory=list)
+    #: For an inline handler that builds its result in place: whether that
+    #: result carries `structuredContent`. None when the handler is a
+    #: reference or delegates, so nothing can be said.
+    returns_structured: bool | None = None
 
     def to_dict(self) -> dict:
         return {
-            "name": self.name, "path": self.path, "line": self.line, "api": self.api,
-            "description": (self.description or "")[:160], "input_schema": self.schema_kind,
-            "output_schema": self.has_output_schema, "security": self.security,
-            "ui_resource": self.ui_resource, "params": ", ".join(self.params),
+            "name": self.name,
+            "path": self.path,
+            "line": self.line,
+            "api": self.api,
+            "description": (self.description or "")[:160],
+            "input_schema": self.schema_kind,
+            "output_schema": self.has_output_schema,
+            "security": self.security,
+            "ui_resource": self.ui_resource,
+            "params": ", ".join(self.params),
         }
 
 
@@ -409,16 +423,18 @@ def enclosing_headers(m: Masked, pos: int) -> list[str]:
             stack.append(j)
         elif c == "}" and stack:
             stack.pop()
-    return [m.code[max(0, s - 160):s] for s in stack]
+    return [m.code[max(0, s - 160) : s] for s in stack]
 
 
-_LOOP_HEADER = re.compile(r"(?:\bfor\s*\([^{};]*\)\s*$|\.(?:forEach|map|flatMap)\s*\([^{};]*=>\s*$|"
-                          r"\bwhile\s*\([^{};]*\)\s*$)")
+_LOOP_HEADER = re.compile(
+    r"(?:\bfor\s*\([^{};]*\)\s*$|\.(?:forEach|map|flatMap)\s*\([^{};]*=>\s*$|"
+    r"\bwhile\s*\([^{};]*\)\s*$)"
+)
 _COND_HEADER = re.compile(r"\bif\s*\((?P<cond>[^{};]*)\)\s*$")
 
 
 def _schema_kind(m: Masked, span: tuple[int, int]) -> str:
-    text = m.code[span[0]:span[1]].strip()
+    text = m.code[span[0] : span[1]].strip()
     if re.match(r"z\s*\.\s*(?:strictObject|object|looseObject)\s*\(", text) or re.match(r"z\s*\.\s*object", text):
         return "zod-object"
     if text.startswith("{"):
@@ -432,7 +448,9 @@ def _schema_kind(m: Masked, span: tuple[int, int]) -> str:
 def _limit_max(source: str) -> int | None:
     """The largest `.max(N)` on a parameter that looks like a page size."""
     best = None
-    for match in re.finditer(r"\b(limit|max_?results|page_?size|count|top|n)\b[^,\n]*?\.max\((\d+)\)", source, re.I):
+    for match in re.finditer(
+        r"\b(limit|max_?results|page_?size|count|top|n)\b[^,\n]*?\.max\((\d+)\)", source, re.IGNORECASE
+    ):
         value = int(match.group(2))
         best = value if best is None else max(best, value)
     return best
@@ -445,11 +463,15 @@ def _description(m: Masked, entries: dict[str, tuple[int, int]]) -> str | None:
     return value if value is not None else "<expr>"
 
 
-_FUNCTION_HEADER = re.compile(r"(?:\bfunction\s*\*?\s*([\w$]+)\s*(?:<[^{}]*>)?\s*\([^{}]*\)\s*(?::[^{}=]*)?$|"
-                              r"\b(?:const|let|var)\s+([\w$]+)\s*(?::[^=]*)?=\s*(?:async\s*)?"
-                              r"(?:function\b[^{}]*|\([^{}]*\)\s*(?::[^{}=]*)?=>)\s*$)")
-_PAGE_SIZE = re.compile(r"\b(?:limit|pageSize|page_size|maxResults|max_results|Limit|MaxItems|first|take)\s*:\s*"
-                        r"([0-9]+|[A-Za-z_$][\w$.]*)")
+_FUNCTION_HEADER = re.compile(
+    r"(?:\bfunction\s*\*?\s*([\w$]+)\s*(?:<[^{}]*>)?\s*\([^{}]*\)\s*(?::[^{}=]*)?$|"
+    r"\b(?:const|let|var)\s+([\w$]+)\s*(?::[^=]*)?=\s*(?:async\s*)?"
+    r"(?:function\b[^{}]*|\([^{}]*\)\s*(?::[^{}=]*)?=>)\s*$)"
+)
+_PAGE_SIZE = re.compile(
+    r"\b(?:limit|pageSize|page_size|maxResults|max_results|Limit|MaxItems|first|take)\s*:\s*"
+    r"([0-9]+|[A-Za-z_$][\w$.]*)"
+)
 
 
 def _guards(m: Masked, position: int) -> tuple[list[str], list[str], str | None]:
@@ -468,7 +490,9 @@ def _guards(m: Masked, position: int) -> tuple[list[str], list[str], str | None]
         head = m.code[head_start:brace]
         cond = _COND_HEADER.search(head)
         if cond:
-            guards.append(" ".join(m.nocomment[head_start + cond.start("cond"):head_start + cond.end("cond")].split()))
+            guards.append(
+                " ".join(m.nocomment[head_start + cond.start("cond") : head_start + cond.end("cond")].split())
+            )
         fn = _FUNCTION_HEADER.search(head)
         if fn:
             function = fn.group(1) or fn.group(2)
@@ -487,24 +511,36 @@ def _guards(m: Masked, position: int) -> tuple[list[str], list[str], str | None]
         k = close_paren + 1
         while k < position and m.code[k].isspace():
             k += 1
-        depth_ok = m.code[body_start:match.start()].count("{") == m.code[body_start:match.start()].count("}")
+        depth_ok = m.code[body_start : match.start()].count("{") == m.code[body_start : match.start()].count("}")
         if k < position and m.code[k] == "{":
             end = matching(m.code, k)
             if end != -1 and end < position:
                 if depth_ok and re.search(r"\breturn\b|\bthrow\b", m.code[k:end]):
-                    exclusions.append(" ".join(m.nocomment[open_paren + 1:close_paren].split()))
+                    exclusions.append(" ".join(m.nocomment[open_paren + 1 : close_paren].split()))
                 j = end + 1
                 continue
         j = close_paren + 1
     return guards, exclusions, function
 
 
-def _tool_from_config(m: Masked, path: str, line: int, api: str, name_span: tuple[int, int],
-                      config_span: tuple[int, int] | None, position: int,
-                      handler_span: tuple[int, int] | None = None) -> ToolDef:
+def _tool_from_config(
+    m: Masked,
+    path: str,
+    line: int,
+    api: str,
+    name_span: tuple[int, int],
+    config_span: tuple[int, int] | None,
+    position: int,
+    handler_span: tuple[int, int] | None = None,
+) -> ToolDef:
     literal = string_value(m, *name_span)
-    tool = ToolDef(name=literal if literal is not None else source_of(m, trim(m.code, *name_span)),
-                   path=path, line=line, api=api, name_kind="literal" if literal is not None else "expr")
+    tool = ToolDef(
+        name=literal if literal is not None else source_of(m, trim(m.code, *name_span)),
+        path=path,
+        line=line,
+        api=api,
+        name_kind="literal" if literal is not None else "expr",
+    )
     if config_span is not None:
         entries = object_entries(m, *config_span)
         tool.description = _description(m, entries)
@@ -529,12 +565,93 @@ def _tool_from_config(m: Masked, path: str, line: int, api: str, name_span: tupl
     tool.guards, tool.exclusions, tool.function = _guards(m, position)
     tool.conditional = any(_COND_HEADER.search(h) for h in headers)
     if handler_span is not None:
-        tool.page_sizes = [g.group(1) for g in _PAGE_SIZE.finditer(m.nocomment[handler_span[0]:handler_span[1]])]
+        tool.page_sizes = [g.group(1) for g in _PAGE_SIZE.finditer(m.nocomment[handler_span[0] : handler_span[1]])]
+        body = m.code[handler_span[0] : handler_span[1]]
+        if re.search(r"=>|\bfunction\b", body) and re.search(r"\bcontent\s*:", body):
+            tool.returns_structured = bool(re.search(r"\bstructuredContent\b", body))
     return tool
 
 
+def enclosing_object(m: Masked, pos: int) -> tuple[int, int] | None:
+    """`(open, close)` of the innermost `{...}` that contains `pos`, or None."""
+    depth = 0
+    for j in range(pos - 1, -1, -1):
+        c = m.code[j]
+        if c == "}":
+            depth += 1
+        elif c == "{":
+            if depth == 0:
+                close = matching(m.code, j)
+                return (j, close) if close != -1 and close >= pos else None
+            depth -= 1
+    return None
+
+
+def _key_before(m: Masked, open_pos: int) -> str | None:
+    """The property name an object literal at `open_pos` is the value of (`region: {`)."""
+    head = m.code[max(0, open_pos - 120) : open_pos]
+    match = re.search(r"([\w$]+|\"\s*\"|'\s*')\s*:\s*$", head)
+    if not match:
+        return None
+    start = max(0, open_pos - 120) + match.start(1)
+    raw = match.group(1)
+    return m.text[start + 1 : start + len(raw) - 1] if raw[0] in "\"'" else raw
+
+
+@dataclass
+class HeaderAnnotation:
+    line: int
+    header: str | None  # the `x-mcp-header` value, when it is a literal
+    prop: str | None  # the annotated property's name
+    type: str | None  # its literal JSON Schema `type`, when one sits beside the annotation
+
+
+def header_annotations(m: Masked) -> list[HeaderAnnotation]:
+    """Every `"x-mcp-header": ...` key in a JSON-style schema literal, with its property's name and type."""
+    found: list[HeaderAnnotation] = []
+    for match in re.finditer(r"['\"]x-mcp-header['\"]\s*:", m.nocomment):
+        span = enclosing_object(m, match.start())
+        if span is None:
+            continue
+        entries = object_entries(m, span[0], span[1] + 1)
+        if "x-mcp-header" not in entries:
+            continue
+        kind = string_value(m, *entries["type"]) if "type" in entries else None
+        found.append(
+            HeaderAnnotation(
+                m.line_of(match.start()), string_value(m, *entries["x-mcp-header"]), _key_before(m, span[0]), kind
+            )
+        )
+    return found
+
+
+def form_elicitation_fields(m: Masked) -> list[tuple[int, str]]:
+    """`(line, field)` for every property of a form-mode `requestedSchema` written as an object literal.
+
+    A request whose own object says `mode: "url"` is skipped: URL mode is the
+    one that may handle sensitive input.
+    """
+    found: list[tuple[int, str]] = []
+    for match in re.finditer(r"\brequestedSchema\s*:", m.code):
+        span = enclosing_object(m, match.start())
+        if span is None:
+            continue
+        entries = object_entries(m, span[0], span[1] + 1)
+        if "requestedSchema" not in entries:
+            continue
+        if "mode" in entries and string_value(m, *entries["mode"]) == "url":
+            continue
+        schema = object_entries(m, *entries["requestedSchema"])
+        if "properties" not in schema:
+            continue
+        for name, (start, _end) in object_entries(m, *schema["properties"]).items():
+            if name != "...":
+                found.append((m.line_of(start), name))
+    return found
+
+
 def _param_names(m: Masked, span: tuple[int, int]) -> list[str]:
-    text = m.code[span[0]:span[1]]
+    text = m.code[span[0] : span[1]]
     brace = text.find("{")
     if brace == -1:
         return []
@@ -549,13 +666,33 @@ def extract_tools(m: Masked, path: str) -> list[ToolDef]:
     for call in calls(m, r"registerTool"):
         if len(call.args) < 2:
             continue
-        tools.append(_tool_from_config(m, path, call.line, "registerTool", call.args[0], call.args[1], call.start,
-                                       call.args[2] if len(call.args) > 2 else None))
+        tools.append(
+            _tool_from_config(
+                m,
+                path,
+                call.line,
+                "registerTool",
+                call.args[0],
+                call.args[1],
+                call.start,
+                call.args[2] if len(call.args) > 2 else None,
+            )
+        )
     for call in calls(m, r"registerAppTool"):
         if len(call.args) < 3:
             continue
-        tools.append(_tool_from_config(m, path, call.line, "registerAppTool", call.args[1], call.args[2], call.start,
-                                       call.args[3] if len(call.args) > 3 else None))
+        tools.append(
+            _tool_from_config(
+                m,
+                path,
+                call.line,
+                "registerAppTool",
+                call.args[1],
+                call.args[2],
+                call.start,
+                call.args[3] if len(call.args) > 3 else None,
+            )
+        )
     for call in calls(m, r"tool"):
         if not re.search(r"\.\s*tool$", call.callee) or not call.args:
             continue
@@ -577,7 +714,7 @@ def extract_tools(m: Masked, path: str) -> list[ToolDef]:
         tool.in_loop = any(_LOOP_HEADER.search(h) for h in headers)
         tool.guards, tool.exclusions, tool.function = _guards(m, call.start)
         tool.conditional = any(_COND_HEADER.search(h) for h in headers)
-        tool.page_sizes = [g.group(1) for g in _PAGE_SIZE.finditer(m.nocomment[call.args[-1][0]:call.args[-1][1]])]
+        tool.page_sizes = [g.group(1) for g in _PAGE_SIZE.finditer(m.nocomment[call.args[-1][0] : call.args[-1][1]])]
         tools.append(tool)
     return tools
 
@@ -590,7 +727,9 @@ def extract_resources(m: Masked, path: str) -> list[ResourceDef]:
             uri = string_value(m, *call.args[2]) or source_of(m, trim(m.code, *call.args[2]))
             out.append(ResourceDef(name, uri, path, call.line, "registerAppResource", app=True))
     for call in calls(m, r"registerResource|resource"):
-        if call.callee.endswith("registerAppResource") or not re.search(r"\.\s*(?:registerResource|resource)$", call.callee):
+        if call.callee.endswith("registerAppResource") or not re.search(
+            r"\.\s*(?:registerResource|resource)$", call.callee
+        ):
             continue
         if len(call.args) >= 2:
             name = string_value(m, *call.args[0]) or source_of(m, trim(m.code, *call.args[0]))

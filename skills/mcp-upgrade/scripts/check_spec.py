@@ -37,11 +37,15 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills import KNOWN_REVISIONS, LATEST_VERSIONS, SPEC_TARGET, SPEC_VERSIONING_URL  # noqa: E402
-from mcp_server_skills.cli import add_dry_run, add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.report import EXIT_FINDINGS, EXIT_INCONCLUSIVE, GapReport, Option  # noqa: E402
-from mcp_server_skills.specpage import (  # noqa: E402
-    current_revision, delta_markdown, fetch_latest_versions, fetch_versioning, newer_versions,
+from mcp_server_skills import KNOWN_REVISIONS, LATEST_VERSIONS, SPEC_TARGET, SPEC_VERSIONING_URL
+from mcp_server_skills.cli import add_dry_run, add_output, emit, fail, parser
+from mcp_server_skills.report import EXIT_FINDINGS, EXIT_INCONCLUSIVE, GapReport, Option
+from mcp_server_skills.specpage import (
+    current_revision,
+    delta_markdown,
+    fetch_latest_versions,
+    fetch_versioning,
+    newer_versions,
 )
 
 PIN_FILE = ".mcp-spec-pin"
@@ -74,8 +78,9 @@ def main(argv: list[str] | None = None) -> int:
 
     report = GapReport(subject=str(project), skill="mcp-upgrade")
     if pinned not in KNOWN_REVISIONS:
-        report.add("UPG004", f"{pinned} (from {pin_source}) is not one of {', '.join(KNOWN_REVISIONS)}",
-                   path=pin_source)
+        report.add(
+            "UPG004", f"{pinned} (from {pin_source}) is not one of {', '.join(KNOWN_REVISIONS)}", path=pin_source
+        )
 
     if args.page_file:
         try:
@@ -107,8 +112,12 @@ def main(argv: list[str] | None = None) -> int:
 
     delta = delta_markdown(pinned=pinned, live=live, newer=newer, source=source, today=args.date)
     report.discovered = {
-        "pinned": pinned, "pin_source": pin_source, "live": live, "source": source,
-        "sdk_checked_against": LATEST_VERSIONS, "sdk_observed": observed or "not checked",
+        "pinned": pinned,
+        "pin_source": pin_source,
+        "live": live,
+        "source": source,
+        "sdk_checked_against": LATEST_VERSIONS,
+        "sdk_observed": observed or "not checked",
         "sdk_errors": sdk_errors,
     }
     if args.write_delta:
@@ -121,13 +130,34 @@ def main(argv: list[str] | None = None) -> int:
             out.write_text(delta, encoding="utf-8")
             report.discovered["written"] = str(out)
     target = live if live and live > pinned else pinned
-    report.add_option(Option("1", f"Re-review against {target} with the last report as baseline",
-                             skill="/mcp-server:mcp-review", cost="free", recommended=bool(live and live > pinned),
-                             runs=[f"lint_server.py <project> --target {target} --baseline review.json"]))
-    report.add_option(Option("2", "Plan the migration of the delta", skill="/mcp-server:mcp-migrate", cost="free",
-                             runs=[f"plan_migration.py <project> --target {target}"]))
-    report.add_option(Option("3", "Verify the deployed endpoint", skill="/mcp-server:mcp-verify", cost="probe",
-                             runs=["probe.py <url> --legacy"]))
+    report.add_option(
+        Option(
+            "1",
+            f"Re-review against {target} with the last report as baseline",
+            skill="/mcp-server:mcp-review",
+            cost="free",
+            recommended=bool(live and live > pinned),
+            runs=[f"lint_server.py <project> --target {target} --baseline review.json"],
+        )
+    )
+    report.add_option(
+        Option(
+            "2",
+            "Plan the migration of the delta",
+            skill="/mcp-server:mcp-migrate",
+            cost="free",
+            runs=[f"plan_migration.py <project> --target {target}"],
+        )
+    )
+    report.add_option(
+        Option(
+            "3",
+            "Verify the deployed endpoint",
+            skill="/mcp-server:mcp-verify",
+            cost="probe",
+            runs=["probe.py <url> --legacy"],
+        )
+    )
     code = None
     if not inconclusive and live and live > pinned:
         code = EXIT_FINDINGS

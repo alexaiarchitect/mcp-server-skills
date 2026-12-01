@@ -19,12 +19,11 @@ review and the Alexa+ overlay.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
-from . import PY_PACKAGE, TS_EXT_APPS, TS_V1_PACKAGE, TS_V2_PACKAGES, TS_V2_SERVER
-from . import py_scan, ts_scan
+from . import PY_PACKAGE, TS_EXT_APPS, TS_V1_PACKAGE, TS_V2_PACKAGES, TS_V2_SERVER, py_scan, ts_scan
 from .layout import Layout, Unit, detect, workspace_sources
 from .ts_scan import PromptDef, ResourceDef, ToolDef
 
@@ -55,14 +54,24 @@ SIGNALS: dict[str, tuple[str, str]] = {
     "session.header": (r"(?i)mcp-session-id", "text"),
     "session.event_store": (r"\beventStore\b|(?i:last-event-id)", "text"),
     # headers and custom routing
-    "route.body_method": (r"['\"]method['\"]\s+in\s+\w+|JSON\.parse\([^)]*\)[^\n;]{0,80}\.method\b|"
-                          r"\[\s*['\"]method['\"]\s*\]|\.get\(\s*['\"]method['\"]\s*\)", "text"),
+    "route.body_method": (
+        (
+            r"['\"]method['\"]\s+in\s+\w+|JSON\.parse\([^)]*\)[^\n;]{0,80}\.method\b|"
+            r"\[\s*['\"]method['\"]\s*\]|\.get\(\s*['\"]method['\"]\s*\)"
+        ),
+        "text",
+    ),
     "route.tools_call_literal": (r"===?\s*['\"]tools/call['\"]|['\"]tools/call['\"]\s*===?", "text"),
     "header.mcp_method": (r"(?i)mcp-method", "text"),
     "header.x_mcp_header": (r"x-mcp-header", "text"),
     # results
-    "result.jsonrpc_literal": (r"jsonrpc['\"]?\s*:\s*['\"]2\.0['\"][^\n]{0,200}\bresult\b|"
-                               r"\bresult\s*:\s*\{[^\n]{0,120}jsonrpc", "text"),
+    "result.jsonrpc_literal": (
+        (
+            r"jsonrpc['\"]?\s*:\s*['\"]2\.0['\"][^\n]{0,200}\bresult\b|"
+            r"\bresult\s*:\s*\{[^\n]{0,120}jsonrpc"
+        ),
+        "text",
+    ),
     "result.result_type": (r"\bresultType\b|result_type", "text"),
     "cache.hints": (r"\bcacheHints?\b|cache_hints?", "code"),
     "cache.ttl": (r"\bttlMs\b|ttl_ms", "text"),
@@ -71,32 +80,94 @@ SIGNALS: dict[str, tuple[str, str]] = {
     "mrtr.elicit": (r"\belicitInput\s*\(|\.elicit\s*\(", "code"),
     "mrtr.sampling": (r"\bcreateMessage\s*\(|\bcreate_message\s*\(", "code"),
     "mrtr.roots": (r"\blistRoots\s*\(|\blist_roots\s*\(", "code"),
-    "mrtr.input_required": (r"\binputRequired\s*\(|\bInputRequiredResult\b", "code"),
-    "logging.send": (r"\bsendLoggingMessage\s*\(|\bsend_log_message\s*\(|\bctx\.(?:debug|info|warning|error|log)\s*\(", "code"),
-    "notify.list_changed": (r"\bsend(?:Tool|Resource|Prompt)ListChanged\s*\(|"
-                            r"\bsend_(?:tool|resource|prompt)_list_changed\s*\(", "code"),
-    "removed.methods": (r"['\"](ping|logging/setLevel|resources/subscribe|resources/unsubscribe|"
-                        r"notifications/roots/list_changed|notifications/elicitation/complete|"
-                        r"tasks/result|tasks/list)['\"]", "text"),
-    "removed.schemas": (r"\b(SetLevelRequestSchema|SubscribeRequestSchema|UnsubscribeRequestSchema|"
-                        r"PingRequestSchema)\b", "code"),
-    "tasks.experimental": (r"\btaskSupport\b|experimental\s*:\s*\{[^}]*\btasks\b|\bCreateTaskResult\b|"
-                           r"task_support", "text"),
+    "mrtr.input_required": (r"\binputRequired\s*\(|\bInputRequiredResult\b|\bResolve\s*\(", "code"),
+    "mrtr.request_state": (r"\brequestState\b|\brequest_state\b", "code"),
+    "mrtr.state_plain": (
+        (
+            r"\brequestState\s*:\s*(?:JSON\.stringify\s*\(|btoa\s*\(|Buffer\.from\s*\()|"
+            r"\brequest_state\s*=\s*(?:json\.dumps\s*\(|base64\.\w+\s*\()"
+        ),
+        "code",
+    ),
+    "mrtr.state_integrity": (
+        (
+            r"\bcreateRequestStateCodec\b|\bcreateHmac\b|(?i:\bhmac\b)|"
+            r"\bsubtle\s*\.\s*(?:sign|verify|encrypt|decrypt)\b|\bSignJWT\b|\bjwtVerify\b|"
+            r"\bCompactEncrypt\b|\bcreateCipheriv\b|\bFernet\b|\bitsdangerous\b|"
+            r"\bAESGCM\b|\bsecretbox\b|\bjwt\.encode\s*\("
+        ),
+        "code",
+    ),
+    "logging.send": (
+        r"\bsendLoggingMessage\s*\(|\bsend_log_message\s*\(|\bctx\.(?:debug|info|warning|error|log)\s*\(",
+        "code",
+    ),
+    "notify.list_changed": (
+        (
+            r"\bsend(?:Tool|Resource|Prompt)ListChanged\s*\(|"
+            r"\bsend_(?:tool|resource|prompt)_list_changed\s*\("
+        ),
+        "code",
+    ),
+    "removed.methods": (
+        (
+            r"['\"](ping|logging/setLevel|resources/subscribe|resources/unsubscribe|"
+            r"notifications/roots/list_changed|notifications/elicitation/complete|"
+            r"tasks/result|tasks/list)['\"]"
+        ),
+        "text",
+    ),
+    "removed.schemas": (
+        (
+            r"\b(SetLevelRequestSchema|SubscribeRequestSchema|UnsubscribeRequestSchema|"
+            r"PingRequestSchema)\b"
+        ),
+        "code",
+    ),
+    "tasks.experimental": (
+        (
+            r"\btaskSupport\b|experimental\s*:\s*\{[^}]*\btasks\b|\bCreateTaskResult\b|"
+            r"task_support"
+        ),
+        "text",
+    ),
     "tasks.extension": (r"io\.modelcontextprotocol/tasks", "text"),
+    "tasks.result_type": (
+        (
+            r"resultType['\"]?\s*:\s*['\"]task['\"]|result_type\s*=\s*['\"]task['\"]|"
+            r"['\"]resultType['\"]\s*:\s*['\"]task['\"]"
+        ),
+        "text",
+    ),
     # transport hygiene
     "stdout.write": (r"\bconsole\.log\s*\(|\bprocess\.stdout\.write\s*\(", "code"),
     "bind.all": (r"['\"]0\.0\.0\.0['\"]", "text"),
     # error codes (numbers survive the code mask)
     "code.minus_32002": (r"-\s*32002\b", "code"),
-    "code.draft": (r"(?:HeaderMismatch|UnsupportedProtocolVersion|MissingRequiredClientCapability)"
-                   r"[^\n]{0,60}-\s*3200[134]\b|-\s*3200[134]\b[^\n]{0,60}"
-                   r"(?:HeaderMismatch|UnsupportedProtocolVersion|MissingRequiredClientCapability)", "text"),
+    "code.draft": (
+        (
+            r"(?:HeaderMismatch|UnsupportedProtocolVersion|MissingRequiredClientCapability)"
+            r"[^\n]{0,60}-\s*3200[134]\b|-\s*3200[134]\b[^\n]{0,60}"
+            r"(?:HeaderMismatch|UnsupportedProtocolVersion|MissingRequiredClientCapability)"
+        ),
+        "text",
+    ),
     "code.reserved": (r"-\s*(320(?:2[3-9]|[3-9]\d))\b", "code"),
     # hosting
-    "host.lambda": (r"\bAPIGatewayProxy(?:Event|Result|Handler|Structured)\w*|['\"]aws-lambda['\"]|"
-                    r"\bLambdaFunctionURL\w*|\bstreamifyResponse\b|\bMangum\s*\(", "text"),
-    "host.lambda_handler": (r"\bexport\s+(?:const|async\s+function|function)\s+handler\b|"
-                            r"^def\s+(?:lambda_)?handler\s*\(\s*event", "code"),
+    "host.lambda": (
+        (
+            r"\bAPIGatewayProxy(?:Event|Result|Handler|Structured)\w*|['\"]aws-lambda['\"]|"
+            r"\bLambdaFunctionURL\w*|\bstreamifyResponse\b|\bMangum\s*\("
+        ),
+        "text",
+    ),
+    "host.lambda_handler": (
+        (
+            r"\bexport\s+(?:const|async\s+function|function)\s+handler\b|"
+            r"^def\s+(?:lambda_)?handler\s*\(\s*event"
+        ),
+        "code",
+    ),
     "host.express": (r"\bexpress\s*\(\s*\)", "code"),
     "host.hono": (r"\bnew\s+Hono\b", "code"),
     "host.fastify": (r"\bfastify\s*\(|\bFastify\s*\(", "code"),
@@ -123,18 +194,43 @@ SIGNALS: dict[str, tuple[str, str]] = {
     "auth.offline_access": (r"['\"]offline_access['\"]", "text"),
     "auth.security_schemes": (r"securitySchemes|security_schemes", "text"),
     "auth.client_credentials": (r"client_credentials", "text"),
-    "auth.verify": (r"\bjwtVerify\s*\(|\bCognitoJwtVerifier\b|\bcreateRemoteJWKSet\s*\(|\bjwt\.verify\s*\(|"
-                    r"\bverifyAuthorizationHeader\s*\(|\bverifyToken\s*\(|\bjwt\.decode\s*\([^)]*key|"
-                    r"\bPyJWKClient\b|\bverify_token\s*\(|\bTokenVerifier\b|\bverifyAccessToken\s*\(", "code"),
-    "auth.audience": (r"\baudience\b|['\"]aud['\"]|\bresource\s*:|\boauthResource\b|allowedClientIds|"
-                      r"\bresource_server_url\b|\brequired_audience\b", "text"),
-    "auth.decode_only": (r"\bdecodeJwt\s*\(|\bjwt_decode\s*\(|verify_signature['\"]?\s*:\s*False|"
-                         r"\bjwt\.decode\s*\(\s*\w+\s*\)", "text"),
-    "auth.query_token": (r"searchParams\.get\(\s*['\"](?:access_token|token)['\"]|"
-                         r"queryStringParameters\??\.(?:access_token|token)\b|"
-                         r"query_params\.get\(\s*['\"](?:access_token|token)['\"]", "text"),
-    "auth.passthrough": (r"fetch\([^;]{0,300}?[Aa]uthorization['\"]?\s*:\s*(?:authorization\b|req\.headers|"
-                         r"request\.headers|event\.headers|header\(\s*event)", "text"),
+    "auth.verify": (
+        (
+            r"\bjwtVerify\s*\(|\bCognitoJwtVerifier\b|\bcreateRemoteJWKSet\s*\(|\bjwt\.verify\s*\(|"
+            r"\bverifyAuthorizationHeader\s*\(|\bverifyToken\s*\(|\bjwt\.decode\s*\([^)]*key|"
+            r"\bPyJWKClient\b|\bverify_token\s*\(|\bTokenVerifier\b|\bverifyAccessToken\s*\("
+        ),
+        "code",
+    ),
+    "auth.audience": (
+        (
+            r"\baudience\b|['\"]aud['\"]|\bresource\s*:|\boauthResource\b|allowedClientIds|"
+            r"\bresource_server_url\b|\brequired_audience\b"
+        ),
+        "text",
+    ),
+    "auth.decode_only": (
+        (
+            r"\bdecodeJwt\s*\(|\bjwt_decode\s*\(|verify_signature['\"]?\s*:\s*False|"
+            r"\bjwt\.decode\s*\(\s*\w+\s*\)"
+        ),
+        "text",
+    ),
+    "auth.query_token": (
+        (
+            r"searchParams\.get\(\s*['\"](?:access_token|token)['\"]|"
+            r"queryStringParameters\??\.(?:access_token|token)\b|"
+            r"query_params\.get\(\s*['\"](?:access_token|token)['\"]"
+        ),
+        "text",
+    ),
+    "auth.passthrough": (
+        (
+            r"fetch\([^;]{0,300}?[Aa]uthorization['\"]?\s*:\s*(?:authorization\b|req\.headers|"
+            r"request\.headers|event\.headers|header\(\s*event)"
+        ),
+        "text",
+    ),
     "auth.status_401": (r"\b401\b", "code"),
     "auth.status_403": (r"\b403\b", "code"),
     "auth.as.cognito": (r"(?i)cognito", "text"),
@@ -234,7 +330,7 @@ class UnitInventory:
         return real or hits
 
     def to_dict(self, root: Path) -> dict:
-        rel = lambda p: _rel(p, root)  # noqa: E731
+        rel = lambda p: _rel(p, root)
         return {
             "path": rel(self.unit.path),
             "name": self.unit.name,
@@ -306,12 +402,12 @@ def _collect(files: Iterable[FileFacts]) -> dict[str, list[Where]]:
             starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == "\n"]
             import bisect
 
-            line_of = lambda pos, s=starts: bisect.bisect_right(s, pos)  # noqa: E731
+            line_of = lambda pos, s=starts: bisect.bisect_right(s, pos)
         else:
             continue
         for name, (pattern, which) in SIGNALS.items():
             haystack = code if which == "code" else text
-            for match in re.finditer(pattern, haystack, re.M):
+            for match in re.finditer(pattern, haystack, re.MULTILINE):
                 signals.setdefault(name, []).append((str(f.path), line_of(match.start())))
     return signals
 
@@ -371,8 +467,9 @@ def _sdk(unit: Unit, files: list[FileFacts]) -> dict:
 
 def _era(unit: Unit, s: dict[str, list[Where]], sdk: dict, files: list[FileFacts]) -> str:
     v2_entry = bool(s.get("ts.create_mcp_handler") or s.get("ts.serve_stdio"))
-    v1_transport = any(s.get(k) for k in ("ts.streamable_v1", "ts.webstandard_transport",
-                                            "ts.sse_transport", "ts.stdio_transport"))
+    v1_transport = any(
+        s.get(k) for k in ("ts.streamable_v1", "ts.webstandard_transport", "ts.sse_transport", "ts.stdio_transport")
+    )
     if unit.language == "python" or sdk.get("language") == "python":
         if sdk.get("major") == 2 or "mcpserver-v2" in sdk.get("apis", []):
             return "dual"
@@ -392,8 +489,16 @@ def _era(unit: Unit, s: dict[str, list[Where]], sdk: dict, files: list[FileFacts
 
 def _transports(s: dict[str, list[Where]], files: list[FileFacts]) -> list[str]:
     out: set[str] = set()
-    if any(s.get(k) for k in ("ts.streamable_v1", "ts.webstandard_transport", "ts.node_transport_v2",
-                              "ts.create_mcp_handler", "ts.to_node_handler")):
+    if any(
+        s.get(k)
+        for k in (
+            "ts.streamable_v1",
+            "ts.webstandard_transport",
+            "ts.node_transport_v2",
+            "ts.create_mcp_handler",
+            "ts.to_node_handler",
+        )
+    ):
         out.add("streamable-http")
     if s.get("ts.serve_stdio") or s.get("ts.stdio_transport"):
         out.add("stdio")
@@ -403,8 +508,11 @@ def _transports(s: dict[str, list[Where]], files: list[FileFacts]) -> list[str]:
         if not f.py:
             continue
         for transport, _ in f.py.run_transports:
-            out.add({"http": "streamable-http", "streamable-http": "streamable-http",
-                     "sse": "sse"}.get(transport, transport))
+            out.add(
+                {"http": "streamable-http", "streamable-http": "streamable-http", "sse": "sse"}.get(
+                    transport, transport
+                )
+            )
         for app, _ in f.py.http_apps:
             out.add("sse" if app == "sse_app" else "streamable-http")
         if f.py.server_vars and not f.py.run_transports and not f.py.http_apps:
@@ -414,11 +522,18 @@ def _transports(s: dict[str, list[Where]], files: list[FileFacts]) -> list[str]:
 
 def _hosting(s: dict[str, list[Where]], layout: Layout) -> list[str]:
     hints = []
-    for key, label in (("host.lambda", "aws-lambda"), ("host.lambda_handler", "lambda-style handler"),
-                       ("host.express", "express"), ("host.hono", "hono"), ("host.fastify", "fastify"),
-                       ("host.node_http", "node:http"), ("host.fetch_export", "web-standard fetch export"),
-                       ("host.fastapi", "fastapi"), ("host.starlette", "starlette"),
-                       ("host.uvicorn", "uvicorn")):
+    for key, label in (
+        ("host.lambda", "aws-lambda"),
+        ("host.lambda_handler", "lambda-style handler"),
+        ("host.express", "express"),
+        ("host.hono", "hono"),
+        ("host.fastify", "fastify"),
+        ("host.node_http", "node:http"),
+        ("host.fetch_export", "web-standard fetch export"),
+        ("host.fastapi", "fastapi"),
+        ("host.starlette", "starlette"),
+        ("host.uvicorn", "uvicorn"),
+    ):
         if s.get(key):
             hints.append(label)
     hints += [f"{kind} ({', '.join(files[:2])})" for kind, files in sorted(layout.hosting_files.items())]
@@ -426,7 +541,7 @@ def _hosting(s: dict[str, list[Where]], layout: Layout) -> list[str]:
 
 
 def _auth(s: dict[str, list[Where]], support: dict[str, list[Where]]) -> dict:
-    both = lambda k: bool(s.get(k) or support.get(k))  # noqa: E731
+    both = lambda k: bool(s.get(k) or support.get(k))
     as_types = [name.split(".")[-1] for name in SIGNALS if name.startswith("auth.as.") and both(name)]
     return {
         "protected_resource_metadata": both("auth.prm_path"),
@@ -461,21 +576,30 @@ def build_unit(layout: Layout, unit: Unit) -> UnitInventory:
             tools += f.py.tools
             resources += f.py.resources
             prompts += f.py.prompts
-            codes += [(value, str(f.path), line) for value, line in f.py.int_literals
-                      if -32768 <= value <= -32000]
+            codes += [(value, str(f.path), line) for value, line in f.py.int_literals if -32768 <= value <= -32000]
     sdk = _sdk(unit, files)
-    apps_used = bool(sdk.get("ext_apps")) or any(r.app for r in resources) or \
-        any(t.api == "registerAppTool" for t in tools)
+    apps_used = (
+        bool(sdk.get("ext_apps")) or any(r.app for r in resources) or any(t.api == "registerAppTool" for t in tools)
+    )
     extensions = {
         "apps": apps_used,
         "tasks_extension": bool(signals.get("tasks.extension")),
         "tasks_experimental": bool(signals.get("tasks.experimental")),
     }
     return UnitInventory(
-        unit=unit, files=files, support_files=support, signals=signals, support_signals=support_signals,
-        tools=tools, resources=resources, prompts=prompts, sdk=sdk,
-        era=_era(unit, signals, sdk, files), transports=_transports(signals, files),
-        hosting=_hosting({**support_signals, **signals}, layout), extensions=extensions,
+        unit=unit,
+        files=files,
+        support_files=support,
+        signals=signals,
+        support_signals=support_signals,
+        tools=tools,
+        resources=resources,
+        prompts=prompts,
+        sdk=sdk,
+        era=_era(unit, signals, sdk, files),
+        transports=_transports(signals, files),
+        hosting=_hosting({**support_signals, **signals}, layout),
+        extensions=extensions,
         auth=_auth(signals, support_signals),
         py_apis=sorted({f.py.sdk_api for f in files if f.py and f.py.sdk_api}),
         error_codes=codes,

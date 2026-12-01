@@ -38,9 +38,12 @@ misleads, is Deprecated, or breaks on a date; **info** — worth knowing.
 | `MCP015` | warn | custom HTTP routing in front of the SDK |
 | `MCP020` | warn | `Mcp-Method` / `Mcp-Name` are not validated against the body |
 | `MCP021` | info | a tool parameter is mirrored into a header with `x-mcp-header` |
+| `MCP022` | warn | `x-mcp-header` on a property whose type may not be mirrored |
+| `MCP023` | warn | `x-mcp-header` on a parameter that looks like a credential |
 | `MCP030` | warn | a hand-built JSON-RPC result has no `resultType` |
 | `MCP031` | warn | cacheable results carry no deliberate `ttlMs` / `cacheScope` |
 | `MCP032` | warn | `cacheScope: 'public'` on an authenticated server (not raised for `server/discover`, whose result is static server info) |
+| `MCP033` | warn | a tool declares `outputSchema` but its handler returns no `structuredContent` |
 | `MCP040` | warn | a deprecated feature is used |
 | `MCP041` | warn | a method removed by 2026-07-28 is implemented or called |
 | `MCP042` | warn | SSE resumability (`Last-Event-ID`, event store) is configured |
@@ -56,12 +59,15 @@ misleads, is Deprecated, or breaks on a date; **info** — worth knowing.
 | `MCP066` | warn | a tool has no description |
 | `MCP067` | warn | deprecated variadic registration (`server.tool(...)`) |
 | `MCP070` | warn | a server-initiated request needs MRTR |
+| `MCP072` | warn | `requestState` is built without integrity protection |
+| `MCP073` | warn | form-mode elicitation asks for a credential |
 | `MCP071` | info | unsolicited list-changed notifications |
 | `MCP080` | error | a stdio server writes to stdout |
 | `MCP081` | info | an HTTP server binds all interfaces |
 | `MCP082` | warn | the deprecated HTTP+SSE transport is served |
 | `MCP090` | warn | experimental core tasks from 2025-11-25 |
 | `MCP091` | error | a tool points at a UI resource that is not registered |
+| `MCP092` | warn | a task result is returned without the tasks extension being checked |
 
 ## `AUT` — Authorization (`lint_auth.py`, `check_prm.py`)
 
@@ -134,6 +140,7 @@ misleads, is Deprecated, or breaks on a date; **info** — worth knowing.
 | `PRB011` | error | the discover result is incomplete or omits the target revision |
 | `PRB012` | error | legacy `initialize` failed |
 | `PRB013` | error | legacy `tools/list` failed after `initialize` |
+| `PRB014` | warn | an unsupported protocol version was not refused with -32022 |
 | `PRB020` | error | a header/body mismatch was accepted |
 | `PRB021` | warn | a request without `Mcp-Method` was accepted |
 | `PRB022` | warn | a header rejection used the wrong status or code |
@@ -142,12 +149,20 @@ misleads, is Deprecated, or breaks on a date; **info** — worth knowing.
 | `PRB032` | info | results carry no `serverInfo` in `_meta` |
 | `PRB033` | warn | `tools/list` order changed between calls |
 | `PRB034` | error | a listed tool has no valid object `inputSchema` |
+| `PRB035` | warn | pages of one list carry different `cacheScope` values |
 | `PRB040` | warn | an unauthenticated request was not answered with 401 |
 | `PRB041` | warn | the 401 has no `resource_metadata` challenge (info under `--profile alexa` for a bare 401, citing ALX050) |
 | `PRB042` | error | Protected Resource Metadata is not reachable or invalid |
 | `PRB050` | warn | p95 latency is above the budget |
 | `PRB051` | info | GET on the MCP endpoint is not answered with 405 |
 | `PRB052` | info | the server returned SSE where JSON was enough |
+| `PRB053` | warn | an unknown method was not answered with 404 and -32601 |
+| `PRB054` | info | an SSE response has no `X-Accel-Buffering: no` |
+| `PRB060` | error | a listed tool has an invalid `x-mcp-header` annotation |
+| `PRB061` | info | a listed tool mirrors a credential-looking parameter into a header |
+| `PRB062` | warn | a listed tool's `outputSchema` is not a JSON Schema object |
+| `PRB070` | warn | the Server Card contradicts the live `server/discover` result (`--server-card` only) |
+| `PRB071` | error | the Server Card contains a credential (`--server-card` only) |
 
 ## `MIG` — Migration (`plan_migration.py`, `apply_codemod.py`)
 
@@ -185,4 +200,6 @@ schema is derived from untyped Python parameters; `PRB050` is an error under
 Sources: each id's `source` in `lib/mcp_server_skills/catalog.py`, chiefly
 https://modelcontextprotocol.io/specification/2026-07-28/changelog,
 https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization and
-https://developer.amazon.com/docs/alexaplus/add-ons/mcp-toolkit-quickstart.html (all read 2026-10-05).
+https://developer.amazon.com/docs/alexaplus/add-ons/mcp-toolkit-quickstart.html (read 2026-10-05);
+the ids added in 0.3.0 from the 2026-07-28 transport, tools, MRTR, elicitation and caching pages and the
+tasks and Server Card extensions (read 2026-12-01).

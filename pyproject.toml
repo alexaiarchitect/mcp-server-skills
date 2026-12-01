@@ -1,6 +1,6 @@
 [project]
 name = "mcp-server-skills"
-version = "0.2.0"
+version = "0.3.0"
 description = "Claude Code plugin: skills for auditing, migrating, verifying and upgrading MCP servers"
 requires-python = ">=3.10"
 dependencies = []
@@ -13,3 +13,11 @@ test = ["pytest>=8"]
 testpaths = ["tests"]
 addopts = "-q -p no:cacheprovider"
 filterwarnings = ["error::DeprecationWarning"]
+
+# Lint and format settings for the plugin-ci `lint` workflow (ruff's default
+# rule set). The fixture projects are sample servers written to be reviewed,
+# some of them wrong on purpose, so they are not linted or reformatted.
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = ["tests/fixtures/projects"]

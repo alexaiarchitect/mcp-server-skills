@@ -36,7 +36,11 @@ comes from. Every value is read from files; nothing is executed.
 | `workspace_packages` | `workspace:*` dependencies read for signals | `package.json` names across the repo |
 
 Top level: `ci.workflows`, `ci.runs_mcp_review` (`lint_server.py` appears),
-`ci.runs_probe` (`probe.py` appears), `addon_json`, `node_version` (`.nvmrc`).
+`ci.runs_probe` (`probe.py` appears), `addon_json`, `node_version` (`.nvmrc`),
+and `registry`: one entry per `server.json` whose `$schema` is the MCP
+Registry's (`path`, `schema`, `name`, counts of `remotes` and `packages`). A
+`server.json` with any other schema is ignored; the name is common. The entry
+is informational, and no finding reads it.
 
 ## What is deliberately not read
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from mcp_server_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
 
 ROUTE = "skills/mcp-server/scripts/route.py"
@@ -18,6 +17,7 @@ LINT = "skills/mcp-review/scripts/lint_server.py"
 
 
 # -- router -----------------------------------------------------------------------
+
 
 def test_the_router_counts_bands_and_recommends_migration_for_a_v1_server(run_script, project):
     result = run_script(ROUTE, project("ts_v1_lambda"), "--json")
@@ -47,6 +47,7 @@ def test_the_router_says_when_there_is_nothing(run_script, tmp_path):
 
 # -- discover ------------------------------------------------------------------------
 
+
 def test_discover_reports_the_inventory(run_script, project):
     result = run_script(DISCOVER, project("ts_v1_lambda"), "--json")
     assert result.returncode == EXIT_OK
@@ -71,7 +72,9 @@ def test_discover_flags_unresolvable_versions_and_several_servers(run_script, tm
     for name in ("a", "b"):
         d = tmp_path / name
         d.mkdir()
-        (d / "package.json").write_text('{"name": "%s", "dependencies": {"@modelcontextprotocol/sdk": "catalog:"}}' % name)
+        (d / "package.json").write_text(
+            f'{{"name": "{name}", "dependencies": {{"@modelcontextprotocol/sdk": "catalog:"}}}}'
+        )
         (d / "index.ts").write_text("import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\n")
     result = run_script(DISCOVER, tmp_path, "--json")
     assert {"DSC002", "DSC003"} <= result.ids()
@@ -93,12 +96,32 @@ def test_discover_with_no_server_exits_2(run_script, tmp_path):
 
 # -- review ----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("fixture,expected", [
-    ("ts_v1_lambda", {"MCP001", "MCP002", "MCP011", "MCP012", "MCP015", "MCP020", "MCP031", "MCP050"}),
-    ("py_v1_fastmcp", {"MCP001", "MCP011", "MCP012", "MCP020", "MCP040", "MCP050", "MCP060", "MCP070"}),
-    ("ts_stdio", {"MCP001", "MCP011", "MCP012", "MCP040", "MCP041", "MCP061", "MCP062", "MCP064",
-                  "MCP065", "MCP066", "MCP067", "MCP070", "MCP080"}),
-])
+
+@pytest.mark.parametrize(
+    "fixture,expected",
+    [
+        ("ts_v1_lambda", {"MCP001", "MCP002", "MCP011", "MCP012", "MCP015", "MCP020", "MCP031", "MCP050"}),
+        ("py_v1_fastmcp", {"MCP001", "MCP011", "MCP012", "MCP020", "MCP040", "MCP050", "MCP060", "MCP070"}),
+        (
+            "ts_stdio",
+            {
+                "MCP001",
+                "MCP011",
+                "MCP012",
+                "MCP040",
+                "MCP041",
+                "MCP061",
+                "MCP062",
+                "MCP064",
+                "MCP065",
+                "MCP066",
+                "MCP067",
+                "MCP070",
+                "MCP080",
+            },
+        ),
+    ],
+)
 def test_each_fixture_reports_the_findings_it_was_built_for(run_script, project, fixture, expected):
     result = run_script(LINT, project(fixture), "--json")
     found = result.ids()
@@ -123,8 +146,10 @@ def test_strict_fails_on_warnings(run_script, project):
     assert run_script(LINT, project("py_v2"), "--json").returncode == EXIT_OK
     review = run_script(LINT, project("ts_v1_lambda"), "--target", "2025-11-25", "--json")
     if review.json()["summary"]["warnings"]:
-        assert run_script(LINT, project("ts_v1_lambda"), "--target", "2025-11-25", "--strict",
-                          "--json").returncode == EXIT_FINDINGS
+        assert (
+            run_script(LINT, project("ts_v1_lambda"), "--target", "2025-11-25", "--strict", "--json").returncode
+            == EXIT_FINDINGS
+        )
 
 
 def test_modern_only_and_reserved_codes_and_public_cache(run_script, tmp_path):
@@ -136,7 +161,8 @@ def test_modern_only_and_reserved_codes_and_public_cache(run_script, tmp_path):
         "export default createMcpHandler(f, { legacy: 'reject' });\n"
         "const HeaderMismatch = -32001; // HeaderMismatch with the draft number\n"
         "throw new Error(String(-32042));\n"
-        "await jwtVerify(t, k, { audience: 'https://x/mcp' });\n")
+        "await jwtVerify(t, k, { audience: 'https://x/mcp' });\n"
+    )
     found = run_script(LINT, tmp_path, "--json").ids()
     assert {"MCP013", "MCP032", "MCP051", "MCP052"} <= found
 
@@ -151,7 +177,7 @@ def test_the_baseline_reports_new_and_resolved(run_script, project, tmp_path):
 
 
 def test_a_future_target_is_reviewed_with_the_newest_rules_and_says_so(run_script, project):
-    data = run_script(LINT, project("ts_v2"), "--target", "2027-03-30", "--json").json()
+    data = run_script(LINT, project("ts_v2"), "--target", "2099-01-01", "--json").json()
     assert data["discovered"]["rules_for"] == "2026-07-28"
     assert "newer than the revisions these rules know" in data["discovered"]["note"]
 

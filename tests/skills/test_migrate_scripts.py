@@ -51,12 +51,15 @@ def test_the_full_flow_plan_diff_apply_rereview(run_script, tmp_project, tmp_pat
     assert dry.returncode == EXIT_OK
     data = dry.json()
     assert tree_hash(root) == before, "a dry run writes nothing"
-    assert set(data["diffs"]) == {"pnpm-workspace.yaml", "apps/mcp-server/package.json",
-                                  "apps/mcp-server/src/server.ts"}
+    assert set(data["diffs"]) == {
+        "pnpm-workspace.yaml",
+        "apps/mcp-server/package.json",
+        "apps/mcp-server/src/server.ts",
+    }
     assert data["discovered"]["mode"].startswith("dry-run")
 
     md = run_script(APPLY, root, "--plan", plan, "--dry-run")
-    assert "```diff" in md.stdout and "+import { McpServer } from \"@modelcontextprotocol/server\";" in md.stdout
+    assert "```diff" in md.stdout and '+import { McpServer } from "@modelcontextprotocol/server";' in md.stdout
 
     wet = run_script(APPLY, root, "--plan", plan, "--apply", "--json")
     assert wet.returncode == EXIT_OK
@@ -107,7 +110,9 @@ def test_several_servers_need_a_unit(run_script, tmp_path):
     for name in ("a", "b"):
         d = tmp_path / name
         d.mkdir()
-        (d / "package.json").write_text('{"name": "%s", "dependencies": {"@modelcontextprotocol/sdk": "^1.20.0"}}' % name)
+        (d / "package.json").write_text(
+            f'{{"name": "{name}", "dependencies": {{"@modelcontextprotocol/sdk": "^1.20.0"}}}}'
+        )
         (d / "i.ts").write_text("import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\n")
     assert run_script(PLAN, tmp_path, "--json").returncode == EXIT_USAGE
     assert run_script(PLAN, tmp_path, "--unit", "a", "--json").returncode == EXIT_OK

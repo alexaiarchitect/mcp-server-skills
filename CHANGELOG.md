@@ -1,5 +1,83 @@
 # Changelog
 
+## 0.3.0 — 2026-12-01
+
+MCP 2026-07-28 is still the current revision (the next is targeted for
+2027-03-30), so this release fills in the parts of it the plugin did not read
+and re-pins what moved. Facts were read from the specification repository's
+page sources and `schema/2026-07-28/schema.ts`, the published
+`@modelcontextprotocol/server` 2.4.0 package and the ext-server-card
+repository, rather than from summarised pages.
+
+**May change a CI result.** The static ids below are warnings a review that
+was clean under 0.2.0 can now raise; under `--strict` that fails the gate.
+`PRB060` and `PRB071` are errors.
+
+Added findings:
+
+| Id | Severity | What it catches |
+|---|---|---|
+| `MCP022` | warn | `x-mcp-header` on a `number`, object or array property |
+| `MCP023` | warn | `x-mcp-header` on a credential-looking parameter |
+| `MCP033` | warn | `outputSchema` declared, inline handler returns `content` only |
+| `MCP072` | warn | `requestState` serialized with no signing or encryption anywhere in the server |
+| `MCP073` | warn | a form-mode `requestedSchema` asks for a password, key or token |
+| `MCP092` | warn | `resultType: "task"` where the tasks extension id is never read |
+| `PRB014` | warn | an unsupported protocol version not refused with 400 / -32022 and `data.supported` |
+| `PRB035` | warn | pages of `tools/list` with different `cacheScope` |
+| `PRB053` | warn | an unknown method not answered with 404 / -32601 |
+| `PRB054` | info | an SSE response without `X-Accel-Buffering: no` |
+| `PRB060` | error | a listed tool with an invalid `x-mcp-header` annotation (clients must drop it) |
+| `PRB061` | info | a listed tool mirroring a credential-looking parameter |
+| `PRB062` | warn | a listed `outputSchema` that is not an object |
+| `PRB070` | warn | a Server Card that contradicts `server/discover` (`--server-card`) |
+| `PRB071` | error | a credential in a Server Card (`--server-card`) |
+
+Changed:
+
+- `probe.py` follows `nextCursor` (at most five pages), so `discovered.tools`
+  and `tool_names` now cover the whole list, not the first page; this is what
+  `tools_lock.py --tools-from` and `lint_alexa.py --tools-from` read.
+- `probe.py` no longer accepts `resultType: "task"` on discover and list
+  results: it declares no extension, so a task there is wrong (`PRB030`).
+- `probe.py` sends two more requests (negotiation) per run and reports
+  `discovered.requests_sent`. `--n 20 --legacy` is 71 requests; the README
+  said "about 65" and one reference "about 80".
+- `MCP090` is no longer raised for `CreateTaskResult` when the tasks extension
+  id is present: that is the extension's own result type.
+- `MCP070` recognises Python `Resolve(...)` parameters as MRTR.
+- `MCP040`, `MCP082` and the 2026-07-28 reference state the HTTP+SSE removal
+  schedule correctly (three months after SEP-2596 reaches Final, not the
+  2027-07-28 rule the other deprecated features follow).
+- `MCP063` wording: the list must not vary per connection and may vary by
+  authorization.
+- Pins: `@modelcontextprotocol/server`, `/client`, `/core` 2.4.0; `/sdk`
+  1.32.2; `/node` 2.1.2 (peer `@modelcontextprotocol/server` ^2.4.0);
+  ext-apps 2.0.4. A project on 2.3.1 now gets `MCP002` (info).
+- `discover.py` reports MCP Registry `server.json` files under
+  `discovered.registry`.
+
+Documentation: six new references (`mcp-review`: `tools-and-results.md`,
+`mrtr-and-headers.md`, `extensions.md`, `publishing.md`; `mcp-auth`:
+`auth-extensions.md`, `security.md`); the upgrade playbook covers the
+six-month release cycle and the draft's two changes; `probe-checks.md` showed
+client version 0.1.0.
+
+Not added, on purpose: findings for the authorization extensions and for
+`server.json` (neither can be read reliably from server code, and the
+Registry is in preview); anything derived from the draft revision.
+
+Tests: 462 → 502; a new fixture `tests/fixtures/projects/ts_v2_gaps`.
+
+Repository: CI now comes from the reusable workflows in
+[alexaiarchitect/plugin-ci](https://github.com/alexaiarchitect/plugin-ci)
+v0.1.0, pinned by commit (`.github/workflows/ci.yml`: pytest on Python 3.10
+and 3.13 plus `claude plugin validate --strict`, lint, skill scan, secret
+scan; `scorecard.yml`; Dependabot; `.pre-commit-config.yaml`). To pass its
+lint job the Python sources were formatted with ruff (line length 120, safe
+fixes; no behaviour change) and the eval scaffolding with shfmt, and the
+scripts under `skills/*/scripts/` are now executable.
+
 ## 0.2.0 — 2026-10-05
 
 Every friction logged during the plugin's first real-world use on an Alexa+

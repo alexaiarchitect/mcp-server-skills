@@ -14,11 +14,20 @@ from collections import Counter
 from pathlib import Path
 
 from . import (
-    DRAFT_CODES, ERROR_CODES, LATEST_VERSIONS, MODERN_REVISIONS, SPEC_TARGET, TOOL_NAME_PATTERN,
-    TS_V2_MIN_NODE, TS_V2_MIN_ZOD,
+    DRAFT_CODES,
+    ERROR_CODES,
+    LATEST_VERSIONS,
+    MODERN_REVISIONS,
+    SPEC_TARGET,
+    TOOL_NAME_PATTERN,
+    TS_V2_MIN_NODE,
+    TS_V2_MIN_ZOD,
+    X_MCP_HEADER_TYPES,
+    ts_scan,
 )
 from .inventory import UnitInventory
 from .report import GapReport
+from .toolschema import looks_secret
 
 
 def _ver_tuple(version: str | None) -> tuple[int, ...]:
@@ -53,30 +62,49 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
     # -- SDK ------------------------------------------------------------
     major = sdk.get("major")
     if major is None and sdk.get("package"):
-        report.add("DSC003", f"{sdk.get('package')} is declared as {sdk.get('declared')!r} and could not be "
-                   "resolved to a version", path=manifest)
+        report.add(
+            "DSC003",
+            f"{sdk.get('package')} is declared as {sdk.get('declared')!r} and could not be resolved to a version",
+            path=manifest,
+        )
     if modern and major is not None and major < 2:
-        report.add("MCP001", f"{sdk.get('package')} {sdk.get('resolved')} is a 1.x release; the 2.x line is "
-                   f"the one that implements {target}", path=manifest,
-                   locator=sdk.get("package"))
+        report.add(
+            "MCP001",
+            f"{sdk.get('package')} {sdk.get('resolved')} is a 1.x release; the 2.x line is "
+            f"the one that implements {target}",
+            path=manifest,
+            locator=sdk.get("package"),
+        )
     elif not modern and major is not None and major < 2:
         pass
     latest_key = sdk.get("package") if major != 1 or lang != "python" else "mcp@1"
     latest = LATEST_VERSIONS.get(latest_key or "")
-    if latest and major is not None and _ver_tuple(sdk.get("resolved")) and \
-            _ver_tuple(sdk.get("resolved"))[0] == _ver_tuple(latest)[0] and \
-            _ver_tuple(sdk.get("resolved")) < _ver_tuple(latest):
-        report.add("MCP002", f"{sdk.get('package')} {sdk.get('resolved')} is older than {latest}, "
-                   "the newest release of that major", path=manifest, locator=sdk.get("package"))
+    if (
+        latest
+        and major is not None
+        and _ver_tuple(sdk.get("resolved"))
+        and _ver_tuple(sdk.get("resolved"))[0] == _ver_tuple(latest)[0]
+        and _ver_tuple(sdk.get("resolved")) < _ver_tuple(latest)
+    ):
+        report.add(
+            "MCP002",
+            f"{sdk.get('package')} {sdk.get('resolved')} is older than {latest}, the newest release of that major",
+            path=manifest,
+            locator=sdk.get("package"),
+        )
     if sdk.get("v1_imported") and sdk.get("v2_imported"):
         report.add("MCP003", "both @modelcontextprotocol/sdk (v1) and v2 packages are imported", path=manifest)
     apps = sdk.get("ext_apps")
     if apps and apps.get("major") is not None and major is not None and apps["major"] != major:
-        report.add("MCP004", f"@modelcontextprotocol/ext-apps {apps.get('resolved')} with SDK major {major}",
-                   path=manifest, locator="@modelcontextprotocol/ext-apps")
-    if lang == "typescript" and (major == 2 or modern) and sdk.get("zod"):
-        if _ver_tuple(sdk["zod"]) and _ver_tuple(sdk["zod"]) < _ver_tuple(TS_V2_MIN_ZOD):
-            report.add("MCP005", f"zod {sdk['zod']} is below {TS_V2_MIN_ZOD}", path=manifest, locator="zod")
+        report.add(
+            "MCP004",
+            f"@modelcontextprotocol/ext-apps {apps.get('resolved')} with SDK major {major}",
+            path=manifest,
+            locator="@modelcontextprotocol/ext-apps",
+        )
+    zod = _ver_tuple(sdk.get("zod"))
+    if lang == "typescript" and (major == 2 or modern) and zod and zod < _ver_tuple(TS_V2_MIN_ZOD):
+        report.add("MCP005", f"zod {sdk['zod']} is below {TS_V2_MIN_ZOD}", path=manifest, locator="zod")
     if lang == "typescript" and (major == 2 or modern):
         node = u.unit.engines_node or None
         if node and _ver_tuple(node) and _ver_tuple(node)[0] < TS_V2_MIN_NODE:
@@ -85,24 +113,38 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
     # -- era ----------------------------------------------------------------
     if modern:
         if u.era == "handshake":
-            hits = (u.code_hits("ts.webstandard_transport") or u.code_hits("ts.streamable_v1")
-                    or u.code_hits("ts.stdio_transport") or u.code_hits("ts.sse_transport"))
+            hits = (
+                u.code_hits("ts.webstandard_transport")
+                or u.code_hits("ts.streamable_v1")
+                or u.code_hits("ts.stdio_transport")
+                or u.code_hits("ts.sse_transport")
+            )
             if hits:
-                _where(report, hits[:1], "MCP011",
-                       "this transport speaks the handshake era only: a 2026-07-28 client's request is "
-                       "rejected before any tool runs")
+                _where(
+                    report,
+                    hits[:1],
+                    "MCP011",
+                    "this transport speaks the handshake era only: a 2026-07-28 client's request is "
+                    "rejected before any tool runs",
+                )
             else:
-                report.add("MCP011", "the server is built on a handshake-era SDK API "
-                           f"({', '.join(u.py_apis) or sdk.get('package')})", path=manifest)
+                report.add(
+                    "MCP011",
+                    f"the server is built on a handshake-era SDK API ({', '.join(u.py_apis) or sdk.get('package')})",
+                    path=manifest,
+                )
         if u.era in ("handshake", "unknown") and not s.get("lit.server_discover"):
             report.add("MCP012", "nothing in this server answers `server/discover`", path=manifest)
     if s.get("legacy.reject"):
-        _where(report, s["legacy.reject"], "MCP013",
-               "`legacy: 'reject'` makes the endpoint modern-only")
+        _where(report, s["legacy.reject"], "MCP013", "`legacy: 'reject'` makes the endpoint modern-only")
     _where(report, s.get("lit.old_revision"), "MCP014", "a handshake-era revision is pinned as a literal")
     if modern and s.get("route.body_method") and not s.get("ts.create_mcp_handler"):
-        _where(report, s["route.body_method"][:1], "MCP015",
-               "the HTTP handler routes on the JSON-RPC body before the SDK sees it")
+        _where(
+            report,
+            s["route.body_method"][:1],
+            "MCP015",
+            "the HTTP handler routes on the JSON-RPC body before the SDK sees it",
+        )
 
     # -- sessions and streams ----------------------------------------------------
     if modern:
@@ -115,22 +157,53 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
     sdk_validates = bool(s.get("ts.create_mcp_handler")) or (lang == "python" and major == 2)
     if modern and "streamable-http" in u.transports and not sdk_validates and not s.get("header.mcp_method"):
         where = (s.get("route.body_method") or s.get("ts.handle_request") or [(manifest, 0)])[0]
-        report.add("MCP020", "nothing compares `Mcp-Method` / `Mcp-Name` with the request body"
-                   + (" (the custom router reads the body itself)" if custom_http else ""),
-                   path=where[0], locator=f"line {where[1]}" if where[1] else None)
+        report.add(
+            "MCP020",
+            "nothing compares `Mcp-Method` / `Mcp-Name` with the request body"
+            + (" (the custom router reads the body itself)" if custom_http else ""),
+            path=where[0],
+            locator=f"line {where[1]}" if where[1] else None,
+        )
     _where(report, s.get("header.x_mcp_header"), "MCP021", "`x-mcp-header` mirrors a parameter into a header")
+    if modern:
+        for f in u.files:
+            if f.masked is None:
+                continue
+            for note in ts_scan.header_annotations(f.masked):
+                where = {
+                    "path": str(f.path),
+                    "locator": f"line {note.line}" + (f" property {note.prop}" if note.prop else ""),
+                }
+                if note.type is not None and note.type not in X_MCP_HEADER_TYPES:
+                    report.add(
+                        "MCP022",
+                        f"`x-mcp-header` on a `{note.type}` property" + (f" (`{note.prop}`)" if note.prop else ""),
+                        **where,
+                    )
+                if looks_secret(note.prop) or looks_secret(note.header):
+                    report.add(
+                        "MCP023",
+                        f"`{note.prop or note.header}` is mirrored into `Mcp-Param-{note.header or '...'}`",
+                        **where,
+                    )
 
     # -- results and caching --------------------------------------------------------
     if modern and s.get("result.jsonrpc_literal") and not s.get("result.result_type"):
         _where(report, s["result.jsonrpc_literal"], "MCP030", "a JSON-RPC result is built by hand")
-    if modern and (major == 2 or u.era in ("dual", "stateless")) and not s.get("cache.hints") \
-            and not s.get("cache.ttl"):
-        report.add("MCP031", "no cache hints are set, so every list and read result goes out with "
-                   "`ttlMs: 0` (immediately stale)", path=manifest,
-                   severity="info" if lang == "python" else None)
+    if (
+        modern
+        and (major == 2 or u.era in ("dual", "stateless"))
+        and not s.get("cache.hints")
+        and not s.get("cache.ttl")
+    ):
+        report.add(
+            "MCP031",
+            "no cache hints are set, so every list and read result goes out with `ttlMs: 0` (immediately stale)",
+            path=manifest,
+            severity="info" if lang == "python" else None,
+        )
     elif modern and u.era == "handshake":
-        report.add("MCP031", "results carry no `ttlMs` / `cacheScope` (the 1.x SDK predates them)",
-                   path=manifest)
+        report.add("MCP031", "results carry no `ttlMs` / `cacheScope` (the 1.x SDK predates them)", path=manifest)
     if s.get("cache.public") and (u.auth.get("token_verification") or u.auth.get("protected_resource_metadata")):
         # `server/discover` is built by the SDK from the static server info
         # (versions, capabilities, serverInfo): identical for every caller, so
@@ -140,7 +213,9 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
 
     # -- deprecated and removed ----------------------------------------------------------
     deprecated = (
-        ("mrtr.roots", "Roots"), ("mrtr.sampling", "Sampling"), ("logging.send", "Logging"),
+        ("mrtr.roots", "Roots"),
+        ("mrtr.sampling", "Sampling"),
+        ("logging.send", "Logging"),
     )
     for key, feature in deprecated:
         _where(report, s.get(key), "MCP040", f"{feature} is Deprecated in 2026-07-28")
@@ -150,8 +225,9 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
         if f.py:
             for transport, line in f.py.run_transports:
                 if transport == "sse":
-                    report.add("MCP082", "`run(transport=\"sse\")` serves HTTP+SSE", path=str(f.path),
-                               locator=f"line {line}")
+                    report.add(
+                        "MCP082", '`run(transport="sse")` serves HTTP+SSE', path=str(f.path), locator=f"line {line}"
+                    )
             for app, line in f.py.http_apps:
                 if app == "sse_app":
                     report.add("MCP082", "`sse_app()` serves HTTP+SSE", path=str(f.path), locator=f"line {line}")
@@ -166,23 +242,32 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
             if value == -32002:
                 report.add("MCP050", "-32002 is emitted for a missing resource", path=path, locator=f"line {line}")
             elif -32099 <= value <= -32020 and value not in defined:
-                report.add("MCP052", f"{value} is in the range reserved for the specification", path=path,
-                           locator=f"line {line}")
+                report.add(
+                    "MCP052",
+                    f"{value} is in the range reserved for the specification",
+                    path=path,
+                    locator=f"line {line}",
+                )
         for path, line in s.get("code.draft", [])[:5]:
-            report.add("MCP051", "an error is numbered with the pre-final draft code", path=path,
-                       locator=f"line {line}")
+            report.add(
+                "MCP051", "an error is numbered with the pre-final draft code", path=path, locator=f"line {line}"
+            )
 
     # -- tools -------------------------------------------------------------
     counts = Counter(t.name for t in u.tools if t.name_kind == "literal")
     for tool in u.tools:
-        where = dict(path=tool.path, locator=f"line {tool.line} tool {tool.name}")
+        where = {"path": tool.path, "locator": f"line {tool.line} tool {tool.name}"}
         if not tool.has_input_schema:
             report.add("MCP060", f"`{tool.name}` has no inputSchema", **where)
         elif tool.schema_kind == "raw-shape" and lang == "typescript":
             report.add("MCP061", f"`{tool.name}` passes a raw zod shape", **where)
         elif tool.schema_kind == "derived-untyped":
-            report.add("MCP060", f"`{tool.name}` has untyped parameters, so the derived schema says nothing "
-                       "about them", severity="info", **where)
+            report.add(
+                "MCP060",
+                f"`{tool.name}` has untyped parameters, so the derived schema says nothing about them",
+                severity="info",
+                **where,
+            )
         if tool.name_kind == "literal" and not re.match(TOOL_NAME_PATTERN, tool.name):
             report.add("MCP064", f"`{tool.name}` has characters outside A-Z a-z 0-9 _ - .", **where)
         if not tool.description:
@@ -193,11 +278,17 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
             report.add("MCP062", f"`{tool.name}` is registered inside a loop", **where)
         if tool.conditional:
             report.add("MCP063", f"`{tool.name}` is registered conditionally", **where)
+        if modern and tool.has_output_schema and tool.returns_structured is False:
+            report.add(
+                "MCP033",
+                f"`{tool.name}` declares an outputSchema, but its handler returns `content` "
+                "with no `structuredContent`",
+                **where,
+            )
     for name, count in counts.items():
         if count > 1:
             first = next(t for t in u.tools if t.name == name)
-            report.add("MCP065", f"`{name}` is registered {count} times", path=first.path,
-                       locator=f"line {first.line}")
+            report.add("MCP065", f"`{name}` is registered {count} times", path=first.path, locator=f"line {first.line}")
 
     # -- server-initiated requests ------------------------------------------------------
     if modern and not s.get("mrtr.input_required"):
@@ -205,6 +296,24 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
             _where(report, s.get(key), "MCP070", f"{what} is requested from the server side")
     if modern:
         _where(report, s.get("notify.list_changed"), "MCP071", "list-changed is sent unsolicited")
+        if s.get("mrtr.state_plain") and not u.has_any("mrtr.state_integrity", support=True):
+            _where(
+                report,
+                s["mrtr.state_plain"],
+                "MCP072",
+                "`requestState` is plain serialized data and nothing in this server signs or encrypts it",
+            )
+        for f in u.files:
+            if f.masked is None:
+                continue
+            for line, name in ts_scan.form_elicitation_fields(f.masked):
+                if looks_secret(name):
+                    report.add(
+                        "MCP073",
+                        f"a form elicitation asks for `{name}`",
+                        path=str(f.path),
+                        locator=f"line {line} field {name}",
+                    )
 
     # -- transport hygiene ------------------------------------------------------
     if "stdio" in u.transports:
@@ -212,19 +321,38 @@ def review(u: UnitInventory, report: GapReport, *, target: str = SPEC_TARGET) ->
         for f in u.files:
             if f.py and f.py.name_calls.get("print") and f.py.server_vars:
                 for line in f.py.name_calls["print"][:3]:
-                    report.add("MCP080", "`print()` writes to stdout in a stdio server", path=str(f.path),
-                               locator=f"line {line}")
+                    report.add(
+                        "MCP080",
+                        "`print()` writes to stdout in a stdio server",
+                        path=str(f.path),
+                        locator=f"line {line}",
+                    )
     if not any(h.startswith(("aws-lambda", "lambda")) for h in u.hosting):
         _where(report, s.get("bind.all"), "MCP081", "the server binds 0.0.0.0")
 
     # -- extensions ------------------------------------------------------
     if modern:
-        _where(report, s.get("tasks.experimental"), "MCP090", "2025-11-25 experimental tasks are used")
+        if not u.has_any("tasks.extension", support=True):
+            # `CreateTaskResult` is also the extension's result type; with the
+            # extension id present the code is on the new model.
+            _where(report, s.get("tasks.experimental"), "MCP090", "2025-11-25 experimental tasks are used")
+        if s.get("tasks.result_type") and not u.has_any("tasks.extension", support=True):
+            _where(
+                report,
+                s["tasks.result_type"],
+                "MCP092",
+                '`resultType: "task"` is returned, but `io.modelcontextprotocol/tasks` is never read '
+                "from the client's capabilities",
+            )
     resource_uris = {r.uri for r in u.resources}
     for tool in u.tools:
         if tool.ui_resource and tool.ui_resource not in resource_uris:
-            report.add("MCP091", f"`{tool.name}` names UI resource `{tool.ui_resource}`, which is not "
-                       "registered", path=tool.path, locator=f"line {tool.line}")
+            report.add(
+                "MCP091",
+                f"`{tool.name}` names UI resource `{tool.ui_resource}`, which is not registered",
+                path=tool.path,
+                locator=f"line {tool.line}",
+            )
 
 
 def known_draft_codes() -> dict[int, tuple[str, int]]:

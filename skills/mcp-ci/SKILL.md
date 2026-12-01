@@ -70,7 +70,7 @@ directory. Use it verbatim; sibling scripts are at
   branch or manually, never on pull requests from forks (it holds a secret).
 - **Exit 3 is said out loud**: a warning annotation, not a silent pass and not
   a red build.
-- **Pin the plugin** (`--ref v0.2.0`); `CI005` flags `main`.
+- **Pin the plugin** (`--ref v0.3.0`); `CI005` flags `main`.
 - **The latency budget fails the build only with `--alexa`** (`--profile
   alexa`); otherwise it is a warning, because shared runners are noisy.
 

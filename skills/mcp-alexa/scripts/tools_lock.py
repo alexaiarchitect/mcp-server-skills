@@ -33,12 +33,16 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills.alexa_rules import (  # noqa: E402
-    add_scope_arguments, compare_lock, lock_document, scope_from_args, signatures,
+from mcp_server_skills.alexa_rules import (
+    add_scope_arguments,
+    compare_lock,
+    lock_document,
+    scope_from_args,
+    signatures,
 )
-from mcp_server_skills.cli import add_dry_run, add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.inventory import build, select  # noqa: E402
-from mcp_server_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport, Option  # noqa: E402
+from mcp_server_skills.cli import add_dry_run, add_output, emit, fail, parser
+from mcp_server_skills.inventory import build, select
+from mcp_server_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport, Option
 
 LOCK = Path("docs") / "alexa-tools.lock.json"
 
@@ -69,8 +73,9 @@ def main(argv: list[str] | None = None) -> int:
     current = signatures(tools)
     report.discovered = {"lock": str(lock_path), "tools": sorted(current), "scope": scope}
     if args.write or args.dry_run:
-        document = lock_document(tools, date=date.today().isoformat(),
-                                 scope={k: scope[k] for k in ("profile", "selected_by")})
+        document = lock_document(
+            tools, date=date.today().isoformat(), scope={k: scope[k] for k in ("profile", "selected_by")}
+        )
         if args.dry_run:
             report.discovered["would_write"] = str(lock_path)
             report.discovered["document"] = json.loads(document)
@@ -81,8 +86,11 @@ def main(argv: list[str] | None = None) -> int:
         return emit(report, args, code=EXIT_OK)
     if not lock_path.is_file():
         report.discovered["status"] = "no lock recorded yet"
-        report.add_option(Option("1", "Record the lock now", cost="write", writes=[str(LOCK)],
-                                 runs=["tools_lock.py <project> --write"]))
+        report.add_option(
+            Option(
+                "1", "Record the lock now", cost="write", writes=[str(LOCK)], runs=["tools_lock.py <project> --write"]
+            )
+        )
         return emit(report, args)
     try:
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -93,8 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     report.discovered["changes"] = changes
     if changes:
         report.add("ALX080", "; ".join(changes[:8]), path=str(lock_path))
-        report.add_option(Option("1", "Redeploy so Alexa+ sees the new tools", cost="deploy",
-                                 runs=["alexa-ai deploy"]))
+        report.add_option(Option("1", "Redeploy so Alexa+ sees the new tools", cost="deploy", runs=["alexa-ai deploy"]))
         report.add_option(Option("2", "Re-record the lock after the deploy", cost="write", writes=[str(LOCK)]))
         return emit(report, args, code=EXIT_FINDINGS)
     return emit(report, args)

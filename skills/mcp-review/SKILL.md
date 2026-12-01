@@ -99,6 +99,10 @@ Every id with its trigger: `${CLAUDE_SKILL_DIR}/../mcp-server/references/finding
 |---|---|
 | What 2026-07-28 changed, mapped to finding ids | [spec-2026-07-28.md](references/spec-2026-07-28.md) |
 | The handshake era (2025-11-25) a legacy server implements | [spec-2025-11-25.md](references/spec-2025-11-25.md) |
+| Tool definitions, structured results, handles, caching, pagination, progress, cancellation | [tools-and-results.md](references/tools-and-results.md) |
+| MRTR and `requestState`, elicitation modes, `x-mcp-header` constraints | [mrtr-and-headers.md](references/mrtr-and-headers.md) |
+| Extension stages and negotiation; tasks; MCP Apps | [extensions.md](references/extensions.md) |
+| Server Cards and the MCP Registry (`server.json`) | [publishing.md](references/publishing.md) |
 
 ## Scripts
 

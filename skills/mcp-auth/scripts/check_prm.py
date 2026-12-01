@@ -37,10 +37,10 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills.auth_rules import review_documents, well_known_as_urls, well_known_prm_urls  # noqa: E402
-from mcp_server_skills.cli import add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.jsonrpc import get_json  # noqa: E402
-from mcp_server_skills.report import EXIT_INCONCLUSIVE, GapReport, Option  # noqa: E402
+from mcp_server_skills.auth_rules import review_documents, well_known_as_urls, well_known_prm_urls
+from mcp_server_skills.cli import add_output, emit, fail, parser
+from mcp_server_skills.jsonrpc import get_json
+from mcp_server_skills.report import EXIT_INCONCLUSIVE, GapReport, Option
 
 
 def _load(path: str) -> dict | None:
@@ -58,8 +58,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--as-file", help="a saved authorization server metadata document")
     p.add_argument("--endpoint", help="the MCP endpoint the PRM should name (with --prm-file)")
     p.add_argument("--alexa", action="store_true", help="also apply the Alexa+ account-linking profile")
-    p.add_argument("--token-iss", help="the `iss` claim of a real access token (with --alexa: compared with the "
-                   "AS metadata issuer)")
+    p.add_argument(
+        "--token-iss",
+        help="the `iss` claim of a real access token (with --alexa: compared with the AS metadata issuer)",
+    )
     p.add_argument("--timeout", type=float, default=15.0)
     add_output(p)
     args = p.parse_args(argv)
@@ -95,24 +97,59 @@ def main(argv: list[str] | None = None) -> int:
                 as_meta, as_where = data, url
                 break
         as_where = as_where or issuer
-    review_documents(report, endpoint=endpoint, prm=prm, prm_where=prm_where, as_meta=as_meta,
-                     as_where=as_where, alexa=args.alexa, token_iss=args.token_iss)
+    review_documents(
+        report,
+        endpoint=endpoint,
+        prm=prm,
+        prm_where=prm_where,
+        as_meta=as_meta,
+        as_where=as_where,
+        alexa=args.alexa,
+        token_iss=args.token_iss,
+    )
     report.discovered = {
         "endpoint": endpoint,
-        "prm": {k: prm.get(k) for k in ("resource", "authorization_servers", "scopes_supported",
-                                        "bearer_methods_supported")} if prm else None,
+        "prm": {
+            k: prm.get(k) for k in ("resource", "authorization_servers", "scopes_supported", "bearer_methods_supported")
+        }
+        if prm
+        else None,
         "prm_location": prm_where,
-        "authorization_server": {k: as_meta.get(k) for k in (
-            "issuer", "code_challenge_methods_supported", "grant_types_supported", "registration_endpoint",
-            "authorization_response_iss_parameter_supported", "client_id_metadata_document_supported",
-            "token_endpoint_auth_methods_supported", "jwks_uri", "token_endpoint")} if as_meta else None,
+        "authorization_server": {
+            k: as_meta.get(k)
+            for k in (
+                "issuer",
+                "code_challenge_methods_supported",
+                "grant_types_supported",
+                "registration_endpoint",
+                "authorization_response_iss_parameter_supported",
+                "client_id_metadata_document_supported",
+                "token_endpoint_auth_methods_supported",
+                "jwks_uri",
+                "token_endpoint",
+            )
+        }
+        if as_meta
+        else None,
         "as_location": as_where,
         "fetched": tried,
     }
-    report.add_option(Option("1", "Fix the metadata at its source (the route that serves it, or the "
-                             "authorization server's settings)", cost="write"))
-    report.add_option(Option("2", "Re-check end to end with the probe", skill="/mcp-server:mcp-verify",
-                             cost="probe", runs=["probe.py <url>"]))
+    report.add_option(
+        Option(
+            "1",
+            "Fix the metadata at its source (the route that serves it, or the authorization server's settings)",
+            cost="write",
+        )
+    )
+    report.add_option(
+        Option(
+            "2",
+            "Re-check end to end with the probe",
+            skill="/mcp-server:mcp-verify",
+            cost="probe",
+            runs=["probe.py <url>"],
+        )
+    )
     if inconclusive:
         report.discovered["note"] = "nothing could be fetched; the server's metadata was not judged"
         return emit(report, args, code=EXIT_INCONCLUSIVE)
