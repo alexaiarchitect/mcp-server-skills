@@ -15,7 +15,7 @@
 # Staging directives copy read-only fixture data into ./fixtures/ inside the
 # sandbox, so prompts use sandbox-relative paths:
 #   stage-spec    tests/fixtures/spec/versioning-synthetic-newer.html -> ./fixtures/versioning.html
-#                 (SYNTHETIC: revision 2027-03-30 does not exist)
+#                 (SYNTHETIC: revision 2099-01-01 does not exist)
 #   stage-server  tests/fixtures/servers/fake_mcp.py -> ./fixtures/fake_mcp.py
 #
 # It also writes ./.scaffold/: manifest.txt records what ran, protected.sha256
@@ -32,12 +32,16 @@ stage_spec=0
 stage_server=0
 for arg in "$@"; do
   case "${arg}" in
-    stage-spec)   stage_spec=1 ;;
+    stage-spec) stage_spec=1 ;;
     stage-server) stage_server=1 ;;
     *)
-      if [[ -z "${fixture}" ]]; then fixture="${arg}"
-      elif [[ -z "${mutation}" ]]; then mutation="${arg}"
-      else echo "unexpected argument: ${arg}" >&2; exit 2
+      if [[ -z "${fixture}" ]]; then
+        fixture="${arg}"
+      elif [[ -z "${mutation}" ]]; then
+        mutation="${arg}"
+      else
+        echo "unexpected argument: ${arg}" >&2
+        exit 2
       fi
       ;;
   esac
@@ -74,7 +78,7 @@ auth.write_text(text)
 PY
     ;;
   pin)
-    printf '2026-07-28\n' > .mcp-spec-pin
+    printf '2026-07-28\n' >.mcp-spec-pin
     ;;
   *)
     echo "unknown mutation: ${mutation}" >&2
@@ -99,13 +103,14 @@ mkdir -p .scaffold
   echo "fixture=${fixture}"
   echo "mutation=${mutation}"
   echo "staged=${staged# }"
-} > .scaffold/manifest.txt
+} >.scaffold/manifest.txt
 
-: > .scaffold/protected.sha256
+: >.scaffold/protected.sha256
 for protected in apps/mcp-server/src/handler.ts apps/mcp-server/src/server.ts apps/mcp-server/package.json \
-                 pnpm-workspace.yaml packages/auth/src/index.ts addon.json server.py; do
+  src/server.ts package.json \
+  pnpm-workspace.yaml packages/auth/src/index.ts addon.json server.py; do
   if [[ -f "${protected}" ]]; then
-    python3 - "${protected}" >> .scaffold/protected.sha256 <<'PY'
+    python3 - "${protected}" >>.scaffold/protected.sha256 <<'PY'
 import hashlib, sys
 path = sys.argv[1]
 print(f"{hashlib.sha256(open(path, 'rb').read()).hexdigest()}  {path}")

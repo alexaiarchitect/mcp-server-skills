@@ -30,10 +30,10 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills import SPEC_TARGET  # noqa: E402
-from mcp_server_skills.cli import add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.inventory import build, select  # noqa: E402
-from mcp_server_skills.report import EXIT_USAGE, GapReport, Option  # noqa: E402
+from mcp_server_skills import SPEC_TARGET
+from mcp_server_skills.cli import add_output, emit, fail, parser
+from mcp_server_skills.inventory import build, select
+from mcp_server_skills.report import EXIT_USAGE, GapReport, Option
 
 ERA_MEANING = {
     "handshake": "answers `initialize` only: 2025-era clients work, 2026-07-28 clients do not",
@@ -63,14 +63,22 @@ def main(argv: list[str] | None = None) -> int:
         "ci": inventory.ci(),
         "addon_json": [str(p.relative_to(inventory.root)) for p in inventory.layout.addon_files],
         "node_version": inventory.layout.node_version,
+        "registry": inventory.layout.registry_files,
     }
     if not units:
-        report.add("DSC001", f"no package under {root} imports or declares an MCP SDK"
-                   + (f" matching --unit {args.unit}" if args.unit else ""), path=str(inventory.root))
+        report.add(
+            "DSC001",
+            f"no package under {root} imports or declares an MCP SDK"
+            + (f" matching --unit {args.unit}" if args.unit else ""),
+            path=str(inventory.root),
+        )
         return emit(report, args, code=EXIT_USAGE)
     if len(units) > 1:
-        report.add("DSC002", f"{len(units)} servers: " + ", ".join(u.to_dict(inventory.root)["path"] for u in units),
-                   path=str(inventory.root))
+        report.add(
+            "DSC002",
+            f"{len(units)} servers: " + ", ".join(u.to_dict(inventory.root)["path"] for u in units),
+            path=str(inventory.root),
+        )
     for u in units:
         manifest = str(u.path / u.unit.manifest)
         if u.sdk.get("package") and u.sdk.get("major") is None:
@@ -85,28 +93,63 @@ def main(argv: list[str] | None = None) -> int:
 
     ci = report.discovered["ci"]
     if not ci["workflows"]:
-        report.add_gap("GAP-CI", "no CI workflow", "nothing re-checks the server when the code or the spec moves",
-                       "`/mcp-server:mcp-ci` generates a review + probe workflow")
+        report.add_gap(
+            "GAP-CI",
+            "no CI workflow",
+            "nothing re-checks the server when the code or the spec moves",
+            "`/mcp-server:mcp-ci` generates a review + probe workflow",
+        )
     elif not ci["runs_mcp_review"]:
-        report.add_gap("GAP-CI-REVIEW", "CI does not run the MCP review",
-                       "a regression to a handshake-only transport would merge unnoticed",
-                       "`/mcp-server:mcp-ci` adds a step that gates on lint_server.py's exit code")
+        report.add_gap(
+            "GAP-CI-REVIEW",
+            "CI does not run the MCP review",
+            "a regression to a handshake-only transport would merge unnoticed",
+            "`/mcp-server:mcp-ci` adds a step that gates on lint_server.py's exit code",
+        )
     if any(not u.unit.test_sources for u in units):
-        report.add_gap("GAP-TESTS", "no tests next to the server", "a migration has nothing to prove it kept "
-                       "behaviour", "add a tools/list + one tools/call test before migrating")
+        report.add_gap(
+            "GAP-TESTS",
+            "no tests next to the server",
+            "a migration has nothing to prove it kept behaviour",
+            "add a tools/list + one tools/call test before migrating",
+        )
 
     eras = {u.era for u in units}
-    report.add_option(Option("1", f"Review against {SPEC_TARGET}", skill="/mcp-server:mcp-review",
-                             recommended="handshake" in eras or "unknown" in eras, cost="free",
-                             runs=["lint_server.py"], detail="static; nothing is written"))
-    report.add_option(Option("2", "Probe a deployed endpoint", skill="/mcp-server:mcp-verify", cost="probe",
-                             recommended=eras <= {"dual", "stateless"},
-                             runs=["probe.py <url>"], detail="sends requests to your server, with your token"))
-    report.add_option(Option("3", "Review authorization", skill="/mcp-server:mcp-auth", cost="free",
-                             runs=["lint_auth.py"]))
+    report.add_option(
+        Option(
+            "1",
+            f"Review against {SPEC_TARGET}",
+            skill="/mcp-server:mcp-review",
+            recommended="handshake" in eras or "unknown" in eras,
+            cost="free",
+            runs=["lint_server.py"],
+            detail="static; nothing is written",
+        )
+    )
+    report.add_option(
+        Option(
+            "2",
+            "Probe a deployed endpoint",
+            skill="/mcp-server:mcp-verify",
+            cost="probe",
+            recommended=eras <= {"dual", "stateless"},
+            runs=["probe.py <url>"],
+            detail="sends requests to your server, with your token",
+        )
+    )
+    report.add_option(
+        Option("3", "Review authorization", skill="/mcp-server:mcp-auth", cost="free", runs=["lint_auth.py"])
+    )
     if inventory.layout.addon_files or any("lambda" in " ".join(u.hosting) for u in units):
-        report.add_option(Option("4", "Alexa+ add-on readiness", skill="/mcp-server:mcp-alexa", cost="free",
-                                 runs=["lint_alexa.py", "validate_addon.py"]))
+        report.add_option(
+            Option(
+                "4",
+                "Alexa+ add-on readiness",
+                skill="/mcp-server:mcp-alexa",
+                cost="free",
+                runs=["lint_alexa.py", "validate_addon.py"],
+            )
+        )
     return emit(report, args)
 
 

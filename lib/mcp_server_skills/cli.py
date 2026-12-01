@@ -20,19 +20,24 @@ def parser(doc: str | None) -> argparse.ArgumentParser:
 
 def add_output(p: argparse.ArgumentParser, *, strict: bool = True) -> None:
     p.add_argument("--format", choices=("json", "md"), default="md", help="output format (default md)")
-    p.add_argument("--json", action="store_const", const="json", dest="format",
-                   help="print the report as JSON (same as --format json)")
+    p.add_argument(
+        "--json",
+        action="store_const",
+        const="json",
+        dest="format",
+        help="print the report as JSON (same as --format json)",
+    )
     if strict:
         p.add_argument("--strict", action="store_true", help="exit 1 on warnings too (for CI gates)")
 
 
 def add_dry_run(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--dry-run", action="store_true",
-                   help="print what would be written and exit without touching any file")
+    p.add_argument(
+        "--dry-run", action="store_true", help="print what would be written and exit without touching any file"
+    )
 
 
-def emit(report: GapReport, args: argparse.Namespace, *, inconclusive: bool = False,
-         code: int | None = None) -> int:
+def emit(report: GapReport, args: argparse.Namespace, *, inconclusive: bool = False, code: int | None = None) -> int:
     print(report.render(getattr(args, "format", "md")))
     if code is not None:
         return code

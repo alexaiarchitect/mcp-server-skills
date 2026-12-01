@@ -39,11 +39,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills import KNOWN_REVISIONS, SPEC_TARGET  # noqa: E402
-from mcp_server_skills.cli import add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.inventory import build, select  # noqa: E402
-from mcp_server_skills.report import EXIT_USAGE, GapReport, Option, diff_findings, load_findings  # noqa: E402
-from mcp_server_skills.review_rules import review, unit_label  # noqa: E402
+from mcp_server_skills import KNOWN_REVISIONS, SPEC_TARGET
+from mcp_server_skills.cli import add_output, emit, fail, parser
+from mcp_server_skills.inventory import build, select
+from mcp_server_skills.report import EXIT_USAGE, GapReport, Option, diff_findings, load_findings
+from mcp_server_skills.review_rules import review, unit_label
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -72,18 +72,22 @@ def main(argv: list[str] | None = None) -> int:
     summary = []
     for u in units:
         review(u, report, target=target)
-        summary.append({
-            "unit": unit_label(u, inventory.root),
-            "sdk": f"{u.sdk.get('package')} {u.sdk.get('resolved') or u.sdk.get('declared') or '?'}",
-            "era": u.era,
-            "transports": ", ".join(u.transports) or "none",
-            "tools": len(u.tools),
-            "hosting": ", ".join(u.hosting[:2]) or "unknown",
-        })
+        summary.append(
+            {
+                "unit": unit_label(u, inventory.root),
+                "sdk": f"{u.sdk.get('package')} {u.sdk.get('resolved') or u.sdk.get('declared') or '?'}",
+                "era": u.era,
+                "transports": ", ".join(u.transports) or "none",
+                "tools": len(u.tools),
+                "hosting": ", ".join(u.hosting[:2]) or "unknown",
+            }
+        )
     report.discovered = {"target": args.target, "rules_for": target, "units": summary}
     if unknown_target or args.target != target:
-        report.discovered["note"] = (f"{args.target} is newer than the revisions these rules know; reviewed "
-                                     f"against {target}. Read the changelog for what else changed.")
+        report.discovered["note"] = (
+            f"{args.target} is newer than the revisions these rules know; reviewed "
+            f"against {target}. Read the changelog for what else changed."
+        )
 
     if args.baseline:
         try:
@@ -94,15 +98,39 @@ def main(argv: list[str] | None = None) -> int:
 
     ids = set(report.ids())
     migrate = bool(ids & {"MCP001", "MCP011", "MCP012", "MCP010", "MCP050", "MCP061", "MCP067", "MCP070"})
-    report.add_option(Option("1", "Plan the migration (dual-version)", skill="/mcp-server:mcp-migrate",
-                             recommended=migrate, cost="free", runs=["plan_migration.py --json"],
-                             detail="a plan first; edits only after you confirm, with a diff"))
-    report.add_option(Option("2", "Verify a running endpoint", skill="/mcp-server:mcp-verify", cost="probe",
-                             recommended=not migrate, runs=["probe.py <url> --legacy"]))
-    report.add_option(Option("3", "Review authorization", skill="/mcp-server:mcp-auth", cost="free",
-                             runs=["lint_auth.py"]))
-    report.add_option(Option("4", "Gate CI on this review", skill="/mcp-server:mcp-ci", cost="write",
-                             writes=[".github/workflows/mcp-conformance.yml"]))
+    report.add_option(
+        Option(
+            "1",
+            "Plan the migration (dual-version)",
+            skill="/mcp-server:mcp-migrate",
+            recommended=migrate,
+            cost="free",
+            runs=["plan_migration.py --json"],
+            detail="a plan first; edits only after you confirm, with a diff",
+        )
+    )
+    report.add_option(
+        Option(
+            "2",
+            "Verify a running endpoint",
+            skill="/mcp-server:mcp-verify",
+            cost="probe",
+            recommended=not migrate,
+            runs=["probe.py <url> --legacy"],
+        )
+    )
+    report.add_option(
+        Option("3", "Review authorization", skill="/mcp-server:mcp-auth", cost="free", runs=["lint_auth.py"])
+    )
+    report.add_option(
+        Option(
+            "4",
+            "Gate CI on this review",
+            skill="/mcp-server:mcp-ci",
+            cost="write",
+            writes=[".github/workflows/mcp-conformance.yml"],
+        )
+    )
     return emit(report, args)
 
 

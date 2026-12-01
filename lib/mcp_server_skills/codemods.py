@@ -43,7 +43,7 @@ class Edit:
 class Step:
     id: str
     title: str
-    kind: str                       # deps | imports | transport | results | errors | tools | mrtr | command | verify
+    kind: str  # deps | imports | transport | results | errors | tools | mrtr | command | verify
     auto: bool
     why: str
     findings: list[str] = field(default_factory=list)
@@ -86,6 +86,7 @@ def _snippet(path: Path, line: int, around: int = 2) -> str:
 
 # -- package-manager facts for TS01 ------------------------------------------------
 
+
 def package_manager_settings(unit_path: Path, root: Path) -> dict[str, dict[str, str]]:
     """npm/pnpm settings that change what an install accepts, nearest file winning.
 
@@ -112,8 +113,11 @@ def package_manager_settings(unit_path: Path, root: Path) -> dict[str, dict[str,
                 out[key] = {"value": value, "source": str(npmrc)}
         workspace = directory / "pnpm-workspace.yaml"
         if workspace.is_file():
-            match = re.search(r"^strictPeerDependencies\s*:\s*(true|false)\s*$",
-                              workspace.read_text(encoding="utf-8", errors="replace"), re.M)
+            match = re.search(
+                r"^strictPeerDependencies\s*:\s*(true|false)\s*$",
+                workspace.read_text(encoding="utf-8", errors="replace"),
+                re.MULTILINE,
+            )
             if match:
                 out["strict-peer-dependencies"] = {"value": match.group(1), "source": str(workspace)}
     return out
@@ -168,14 +172,22 @@ def plan_typescript(u: UnitInventory, root: Path, finding_ids: set[str], *, mode
     needs_node_adapter = any(h in u.hosting for h in ("express", "node:http", "fastify"))
 
     if major == 1 or sdk.get("v1_imported"):
-        steps.append(Step(
-            id="TS00", title="Run the official v1-to-v2 codemod (imports, renames, package.json)",
-            kind="command", auto=False,
-            why="The SDK ships a codemod for the mechanical v1->v2 changes; it covers more renames than the "
+        steps.append(
+            Step(
+                id="TS00",
+                title="Run the official v1-to-v2 codemod (imports, renames, package.json)",
+                kind="command",
+                auto=False,
+                why="The SDK ships a codemod for the mechanical v1->v2 changes; it covers more renames than the "
                 "edits below. Run it first if you can reach npm, then re-plan.",
-            commands=["npx @modelcontextprotocol/codemod@latest v1-to-v2 .",
-                      "grep -rn '@mcp-codemod-error' .", "npx tsc --noEmit"],
-            reference=f"{TS_REF}#the-official-codemod"))
+                commands=[
+                    "npx @modelcontextprotocol/codemod@latest v1-to-v2 .",
+                    "grep -rn '@mcp-codemod-error' .",
+                    "npx tsc --noEmit",
+                ],
+                reference=f"{TS_REF}#the-official-codemod",
+            )
+        )
 
         edits: list[Edit] = []
         files: list[str] = []
@@ -187,76 +199,160 @@ def plan_typescript(u: UnitInventory, root: Path, finding_ids: set[str], *, mode
         if dep and dep.declared.startswith("catalog:") and dep.source.endswith("pnpm-workspace.yaml"):
             ws = Path(dep.source)
             files += [_rel(ws, root), _rel(pkg_json, root)]
-            edits.append(Edit(_rel(ws, root), rf"(['\"]?){re.escape(TS_V1_PACKAGE)}\1(\s*:\s*)['\"]?[^\s'\"#]+['\"]?",
-                              rf"\g<1>@modelcontextprotocol/server\g<1>\g<2>{v2}", regex=True))
-            edits.append(Edit(_rel(pkg_json, root), f'"{TS_V1_PACKAGE}": "catalog:"',
-                              '"@modelcontextprotocol/server": "catalog:"'))
+            edits.append(
+                Edit(
+                    _rel(ws, root),
+                    rf"(['\"]?){re.escape(TS_V1_PACKAGE)}\1(\s*:\s*)['\"]?[^\s'\"#]+['\"]?",
+                    rf"\g<1>@modelcontextprotocol/server\g<1>\g<2>{v2}",
+                    regex=True,
+                )
+            )
+            edits.append(
+                Edit(
+                    _rel(pkg_json, root), f'"{TS_V1_PACKAGE}": "catalog:"', '"@modelcontextprotocol/server": "catalog:"'
+                )
+            )
             apps = unit.dep("@modelcontextprotocol/ext-apps")
             if apps and apps.source.endswith("pnpm-workspace.yaml") and (apps.resolved or "").startswith("1"):
-                edits.append(Edit(_rel(ws, root), r"(['\"]?@modelcontextprotocol/ext-apps['\"]?\s*:\s*)['\"]?[^\s'\"#]+['\"]?",
-                                  rf"\g<1>{apps_v2}", regex=True))
+                edits.append(
+                    Edit(
+                        _rel(ws, root),
+                        r"(['\"]?@modelcontextprotocol/ext-apps['\"]?\s*:\s*)['\"]?[^\s'\"#]+['\"]?",
+                        rf"\g<1>{apps_v2}",
+                        regex=True,
+                    )
+                )
                 peer_plan = ("catalog", ws)
             zod = unit.dep("zod")
-            if zod and zod.source.endswith("pnpm-workspace.yaml") and zod.resolved and \
-                    tuple(map(int, zod.resolved.split(".")[:3])) < tuple(map(int, TS_V2_MIN_ZOD.split("."))):
-                edits.append(Edit(_rel(ws, root), r"(['\"]?zod['\"]?\s*:\s*)['\"]?[^\s'\"#]+['\"]?",
-                                  rf"\g<1>{TS_V2_MIN_ZOD}", regex=True))
+            if (
+                zod
+                and zod.source.endswith("pnpm-workspace.yaml")
+                and zod.resolved
+                and tuple(map(int, zod.resolved.split(".")[:3])) < tuple(map(int, TS_V2_MIN_ZOD.split(".")))
+            ):
+                edits.append(
+                    Edit(
+                        _rel(ws, root),
+                        r"(['\"]?zod['\"]?\s*:\s*)['\"]?[^\s'\"#]+['\"]?",
+                        rf"\g<1>{TS_V2_MIN_ZOD}",
+                        regex=True,
+                    )
+                )
         elif pkg_json.is_file():
             files.append(_rel(pkg_json, root))
-            edits.append(Edit(_rel(pkg_json, root), rf'"{re.escape(TS_V1_PACKAGE)}"\s*:\s*"[^"]*"',
-                              f'"@modelcontextprotocol/server": "^{v2}"', regex=True))
+            edits.append(
+                Edit(
+                    _rel(pkg_json, root),
+                    rf'"{re.escape(TS_V1_PACKAGE)}"\s*:\s*"[^"]*"',
+                    f'"@modelcontextprotocol/server": "^{v2}"',
+                    regex=True,
+                )
+            )
             apps = unit.dep("@modelcontextprotocol/ext-apps")
             if apps and (apps.resolved or "").startswith("1"):
-                edits.append(Edit(_rel(pkg_json, root), r'"@modelcontextprotocol/ext-apps"\s*:\s*"[^"]*"',
-                                  f'"@modelcontextprotocol/ext-apps": "^{apps_v2}"', regex=True))
+                edits.append(
+                    Edit(
+                        _rel(pkg_json, root),
+                        r'"@modelcontextprotocol/ext-apps"\s*:\s*"[^"]*"',
+                        f'"@modelcontextprotocol/ext-apps": "^{apps_v2}"',
+                        regex=True,
+                    )
+                )
                 peer_plan = ("package.json", None)
             zod = unit.dep("zod")
-            if zod and zod.resolved and tuple(map(int, (zod.resolved + ".0.0").split(".")[:3])) < \
-                    tuple(map(int, TS_V2_MIN_ZOD.split("."))):
-                edits.append(Edit(_rel(pkg_json, root), r'"zod"\s*:\s*"[^"]*"', f'"zod": "^{TS_V2_MIN_ZOD}"',
-                                  regex=True))
+            if (
+                zod
+                and zod.resolved
+                and tuple(map(int, (zod.resolved + ".0.0").split(".")[:3])) < tuple(map(int, TS_V2_MIN_ZOD.split(".")))
+            ):
+                edits.append(
+                    Edit(_rel(pkg_json, root), r'"zod"\s*:\s*"[^"]*"', f'"zod": "^{TS_V2_MIN_ZOD}"', regex=True)
+                )
         if needs_node_adapter:
-            edits.append(Edit(_rel(pkg_json, root), '"dependencies": {',
-                              f'"dependencies": {{\n    "@modelcontextprotocol/node": "^{LATEST_VERSIONS["@modelcontextprotocol/node"]}",'))
+            edits.append(
+                Edit(
+                    _rel(pkg_json, root),
+                    '"dependencies": {',
+                    f'"dependencies": {{\n    "@modelcontextprotocol/node": "^{LATEST_VERSIONS["@modelcontextprotocol/node"]}",',
+                )
+            )
         settings = package_manager_settings(unit.path, root)
         strict = strict_peers(settings)
         if peer_plan is not None:
             required, optional, peers_from = target_peers("@modelcontextprotocol/ext-apps", 2, root)
             provided = {"@modelcontextprotocol/server"} | ({"zod"} if unit.dep("zod") else set())
             missing = {k: v for k, v in sorted(required.items()) if not unit.dep(k) and k not in provided}
-            detail["peers"] = {"package": f"@modelcontextprotocol/ext-apps@{apps_v2}", "required": required,
-                               "optional": sorted(optional), "missing": sorted(missing), "read_from": peers_from,
-                               "strict_peer_dependencies": bool(strict),
-                               "strict_source": strict["source"] if strict else None}
+            detail["peers"] = {
+                "package": f"@modelcontextprotocol/ext-apps@{apps_v2}",
+                "required": required,
+                "optional": sorted(optional),
+                "missing": sorted(missing),
+                "read_from": peers_from,
+                "strict_peer_dependencies": bool(strict),
+                "strict_source": strict["source"] if strict else None,
+            }
             if missing:
                 if peer_plan[0] == "catalog" and peer_plan[1] is not None:
                     ws_rel = _rel(peer_plan[1], root)
                     lines = "".join(f'\\n\\g<1>"{name}": {_peer_version(name, want)}' for name, want in missing.items())
-                    edits.append(Edit(ws_rel, r"(?m)^(\s*)(['\"]?@modelcontextprotocol/ext-apps['\"]?\s*:[^\n]*)$",
-                                      rf"\g<1>\g<2>{lines}", regex=True))
+                    edits.append(
+                        Edit(
+                            ws_rel,
+                            r"(?m)^(\s*)(['\"]?@modelcontextprotocol/ext-apps['\"]?\s*:[^\n]*)$",
+                            rf"\g<1>\g<2>{lines}",
+                            regex=True,
+                        )
+                    )
                     added = "".join(f'"{name}": "catalog:",\n    ' for name in missing)
-                    edits.append(Edit(_rel(pkg_json, root), '"@modelcontextprotocol/ext-apps": "catalog:"',
-                                      f'{added}"@modelcontextprotocol/ext-apps": "catalog:"'))
+                    edits.append(
+                        Edit(
+                            _rel(pkg_json, root),
+                            '"@modelcontextprotocol/ext-apps": "catalog:"',
+                            f'{added}"@modelcontextprotocol/ext-apps": "catalog:"',
+                        )
+                    )
                 else:
-                    added = "".join(f'"{name}": "^{_peer_version(name, want)}",\n    ' for name, want in missing.items())
-                    edits.append(Edit(_rel(pkg_json, root), rf'("@modelcontextprotocol/ext-apps"\s*:\s*"\^{re.escape(apps_v2)}")',
-                                      rf"{added}\g<1>", regex=True))
+                    added = "".join(
+                        f'"{name}": "^{_peer_version(name, want)}",\n    ' for name, want in missing.items()
+                    )
+                    edits.append(
+                        Edit(
+                            _rel(pkg_json, root),
+                            rf'("@modelcontextprotocol/ext-apps"\s*:\s*"\^{re.escape(apps_v2)}")',
+                            rf"{added}\g<1>",
+                            regex=True,
+                        )
+                    )
                     files.append(_rel(pkg_json, root))
-                notes.append(f"@modelcontextprotocol/ext-apps {apps_v2} declares non-optional peers "
-                             f"{', '.join(f'{k} {v}' for k, v in missing.items())}; this step adds them "
-                             f"(peers read from {peers_from}).")
+                notes.append(
+                    f"@modelcontextprotocol/ext-apps {apps_v2} declares non-optional peers "
+                    f"{', '.join(f'{k} {v}' for k, v in missing.items())}; this step adds them "
+                    f"(peers read from {peers_from})."
+                )
             if strict:
-                notes.append(f"strict-peer-dependencies=true ({_rel(strict['source'], root)}): `pnpm install` fails "
-                             "on any missing non-optional peer, so apply TS01 whole, then run `pnpm install` "
-                             "before building.")
+                notes.append(
+                    f"strict-peer-dependencies=true ({_rel(strict['source'], root)}): `pnpm install` fails "
+                    "on any missing non-optional peer, so apply TS01 whole, then run `pnpm install` "
+                    "before building."
+                )
         elif strict:
             detail["peers"] = {"strict_peer_dependencies": True, "strict_source": strict["source"], "missing": []}
-        steps.append(Step(
-            id="TS01", title="Dependencies: @modelcontextprotocol/sdk 1.x -> @modelcontextprotocol/server 2.x",
-            kind="deps", auto=True, findings=sorted({"MCP001"} | (finding_ids & {"MCP002", "MCP004", "MCP005"})),
-            why=f"The 2.x line implements {SPEC_TARGET}; ext-apps 2.x needs its v2 peers (client, core) "
+        steps.append(
+            Step(
+                id="TS01",
+                title="Dependencies: @modelcontextprotocol/sdk 1.x -> @modelcontextprotocol/server 2.x",
+                kind="deps",
+                auto=True,
+                findings=sorted({"MCP001"} | (finding_ids & {"MCP002", "MCP004", "MCP005"})),
+                why=f"The 2.x line implements {SPEC_TARGET}; ext-apps 2.x needs its v2 peers (client, core) "
                 f"installed beside it; zod >= {TS_V2_MIN_ZOD}.",
-            files=sorted(set(files)), edits=edits, reference=f"{TS_REF}#packages", notes=notes, detail=detail))
+                files=sorted(set(files)),
+                edits=edits,
+                reference=f"{TS_REF}#packages",
+                notes=notes,
+                detail=detail,
+            )
+        )
 
         import_edits: list[Edit] = []
         import_files: list[str] = []
@@ -266,13 +362,23 @@ def plan_typescript(u: UnitInventory, root: Path, finding_ids: set[str], *, mode
             text = f.masked.text
             rel = _rel(f.path, root)
             if "@modelcontextprotocol/sdk/server/mcp.js" in text:
-                import_edits.append(Edit(rel, "@modelcontextprotocol/sdk/server/mcp.js", "@modelcontextprotocol/server"))
+                import_edits.append(
+                    Edit(rel, "@modelcontextprotocol/sdk/server/mcp.js", "@modelcontextprotocol/server")
+                )
                 import_files.append(rel)
         if import_edits:
-            steps.append(Step(
-                id="TS02", title="Imports: McpServer from @modelcontextprotocol/server",
-                kind="imports", auto=True, files=sorted(set(import_files)), edits=import_edits,
-                why="v2 exports McpServer from the server package root.", reference=f"{TS_REF}#imports"))
+            steps.append(
+                Step(
+                    id="TS02",
+                    title="Imports: McpServer from @modelcontextprotocol/server",
+                    kind="imports",
+                    auto=True,
+                    files=sorted(set(import_files)),
+                    edits=import_edits,
+                    why="v2 exports McpServer from the server package root.",
+                    reference=f"{TS_REF}#imports",
+                )
+            )
 
     transport_hits = u.signals.get("ts.webstandard_transport") or u.signals.get("ts.streamable_v1")
     if transport_hits and not u.signals.get("ts.create_mcp_handler"):
@@ -290,106 +396,173 @@ def plan_typescript(u: UnitInventory, root: Path, finding_ids: set[str], *, mode
             f"const mcp = createMcpHandler(() => createMcpServer({{ /* same options as today */ }}), {legacy});\n"
             "const response = await mcp.fetch(request);   // was: transport.handleRequest(request)\n"
             "// No server.connect(transport), no server.close(): nothing outlives the request.\n"
-            + ("// Lambda: keep converting the API Gateway event to a web Request and back, as today.\n"
-               if lambda_host else "")
-            + ("\n// On the wire: `responseMode` shapes 2026-07-28 exchanges only. The default legacy leg\n"
-               "// (legacy: 'stateless') builds WebStandardStreamableHTTPServerTransport({ sessionIdGenerator:\n"
-               "// undefined }) WITHOUT enableJsonResponse, so a 2025-era POST is answered as\n"
-               "// text/event-stream where a v1 `enableJsonResponse: true` server answered application/json.\n"
-               "// For a buffered host (Lambda + API Gateway) or a client that wants JSON, compose instead:\n"
-               "//\n"
-               "// import { createMcpHandler, isLegacyRequest, WebStandardStreamableHTTPServerTransport }\n"
-               "//   from '@modelcontextprotocol/server';\n"
-               "// const modern = createMcpHandler(factory, { legacy: 'reject', responseMode: 'json' });\n"
-               "// async function serve(request: Request): Promise<Response> {\n"
-               "//   if (await isLegacyRequest(request)) {            // classifies a clone; body stays readable\n"
-               "//     const server = await factory();\n"
-               "//     const transport = new WebStandardStreamableHTTPServerTransport({\n"
-               "//       sessionIdGenerator: undefined, enableJsonResponse: true });\n"
-               "//     await server.connect(transport);\n"
-               "//     try { return await transport.handleRequest(request); } finally { await server.close(); }\n"
-               "//   }\n"
-               "//   return modern.fetch(request);\n"
-               "// }\n"
-               if not modern_only else "")
+            + (
+                "// Lambda: keep converting the API Gateway event to a web Request and back, as today.\n"
+                if lambda_host
+                else ""
+            )
+            + (
+                "\n// On the wire: `responseMode` shapes 2026-07-28 exchanges only. The default legacy leg\n"
+                "// (legacy: 'stateless') builds WebStandardStreamableHTTPServerTransport({ sessionIdGenerator:\n"
+                "// undefined }) WITHOUT enableJsonResponse, so a 2025-era POST is answered as\n"
+                "// text/event-stream where a v1 `enableJsonResponse: true` server answered application/json.\n"
+                "// For a buffered host (Lambda + API Gateway) or a client that wants JSON, compose instead:\n"
+                "//\n"
+                "// import { createMcpHandler, isLegacyRequest, WebStandardStreamableHTTPServerTransport }\n"
+                "//   from '@modelcontextprotocol/server';\n"
+                "// const modern = createMcpHandler(factory, { legacy: 'reject', responseMode: 'json' });\n"
+                "// async function serve(request: Request): Promise<Response> {\n"
+                "//   if (await isLegacyRequest(request)) {            // classifies a clone; body stays readable\n"
+                "//     const server = await factory();\n"
+                "//     const transport = new WebStandardStreamableHTTPServerTransport({\n"
+                "//       sessionIdGenerator: undefined, enableJsonResponse: true });\n"
+                "//     await server.connect(transport);\n"
+                "//     try { return await transport.handleRequest(request); } finally { await server.close(); }\n"
+                "//   }\n"
+                "//   return modern.fetch(request);\n"
+                "// }\n"
+                if not modern_only
+                else ""
+            )
         )
-        steps.append(Step(
-            id="TS03", title="Serving: per-request transport -> createMcpHandler(factory)",
-            kind="transport", auto=False, findings=["MCP011", "MCP012", "MCP020", "MCP031"],
-            files=sorted({_rel(path, root), _rel(handle[0], root)}),
-            why="createMcpHandler serves 2026-07-28 per request, answers server/discover, validates "
+        steps.append(
+            Step(
+                id="TS03",
+                title="Serving: per-request transport -> createMcpHandler(factory)",
+                kind="transport",
+                auto=False,
+                findings=["MCP011", "MCP012", "MCP020", "MCP031"],
+                files=sorted({_rel(path, root), _rel(handle[0], root)}),
+                why="createMcpHandler serves 2026-07-28 per request, answers server/discover, validates "
                 "MCP-Protocol-Version / Mcp-Method / Mcp-Name, emits resultType and cache hints, and (default "
                 "legacy: 'stateless') still answers 2025-era initialize. The legacy leg answers POSTs as "
                 "text/event-stream (no enableJsonResponse) whatever responseMode says; the `after` shows the "
                 "isLegacyRequest + enableJsonResponse composition that keeps application/json. "
-                + ("Modern-only was requested: legacy: 'reject' drops 2025-11-25 clients such as Alexa+."
-                   if modern_only else "Dual-version is the default."),
-            before=before, after=after, reference=f"{TS_REF}#serving-createmcphandler"))
+                + (
+                    "Modern-only was requested: legacy: 'reject' drops 2025-11-25 clients such as Alexa+."
+                    if modern_only
+                    else "Dual-version is the default."
+                ),
+                before=before,
+                after=after,
+                reference=f"{TS_REF}#serving-createmcphandler",
+            )
+        )
 
     raw = [t for t in u.tools if t.schema_kind == "raw-shape" or t.api == "tool-variadic"]
     if raw:
-        steps.append(Step(
-            id="TS04", title=f"Tools: wrap {len(raw)} raw shape / variadic registration(s) in registerTool + z.object",
-            kind="tools", auto=False, findings=["MCP061", "MCP067"],
-            files=sorted({_rel(t.path, root) for t in raw}),
-            why="v2 removes server.tool() and deprecates raw shapes.",
-            before="server.tool('greet', 'Greet user', { name: z.string() }, handler);",
-            after="server.registerTool('greet', {\n  description: 'Greet user',\n  inputSchema: z.object({ name: z.string() })\n}, handler);",
-            reference=f"{TS_REF}#tools"))
+        steps.append(
+            Step(
+                id="TS04",
+                title=f"Tools: wrap {len(raw)} raw shape / variadic registration(s) in registerTool + z.object",
+                kind="tools",
+                auto=False,
+                findings=["MCP061", "MCP067"],
+                files=sorted({_rel(t.path, root) for t in raw}),
+                why="v2 removes server.tool() and deprecates raw shapes.",
+                before="server.tool('greet', 'Greet user', { name: z.string() }, handler);",
+                after="server.registerTool('greet', {\n  description: 'Greet user',\n  inputSchema: z.object({ name: z.string() })\n}, handler);",
+                reference=f"{TS_REF}#tools",
+            )
+        )
     if u.signals.get("session.generator") or u.signals.get("session.header") or u.signals.get("session.event_store"):
-        steps.append(Step(
-            id="TS05", title="Sessions: remove sessionIdGenerator, Mcp-Session-Id and the event store",
-            kind="transport", auto=False, findings=["MCP010", "MCP042"],
-            files=sorted(set(_lines(u, "session.generator", root) + _lines(u, "session.header", root)
-                             + _lines(u, "session.event_store", root))),
-            why="2026-07-28 has no sessions and no resumability; carry state in explicit handles.",
-            reference=f"{TS_REF}#sessions"))
+        steps.append(
+            Step(
+                id="TS05",
+                title="Sessions: remove sessionIdGenerator, Mcp-Session-Id and the event store",
+                kind="transport",
+                auto=False,
+                findings=["MCP010", "MCP042"],
+                files=sorted(
+                    set(
+                        _lines(u, "session.generator", root)
+                        + _lines(u, "session.header", root)
+                        + _lines(u, "session.event_store", root)
+                    )
+                ),
+                why="2026-07-28 has no sessions and no resumability; carry state in explicit handles.",
+                reference=f"{TS_REF}#sessions",
+            )
+        )
     code_files = sorted({path for value, path, _ in u.error_codes if value == -32002})
     if code_files:
-        steps.append(Step(
-            id="TS06", title="Errors: resource-not-found -32002 -> -32602",
-            kind="errors", auto=True, findings=["MCP050"], files=[_rel(p, root) for p in code_files],
-            edits=[Edit(_rel(p, root), r"-\s*32002\b", "-32602", regex=True) for p in code_files],
-            why="2026-07-28 MUST NOT emit -32002.", reference=f"{TS_REF}#errors"))
-    steps.append(Step(
-        id="TS07", title="Cache hints: decide ttlMs and cacheScope per list/read",
-        kind="results", auto=False, findings=["MCP031", "MCP032"],
-        why="v2 emits ttlMs: 0 / cacheScope: 'private' unless ServerOptions.cacheHints (or a resource's "
+        steps.append(
+            Step(
+                id="TS06",
+                title="Errors: resource-not-found -32002 -> -32602",
+                kind="errors",
+                auto=True,
+                findings=["MCP050"],
+                files=[_rel(p, root) for p in code_files],
+                edits=[Edit(_rel(p, root), r"-\s*32002\b", "-32602", regex=True) for p in code_files],
+                why="2026-07-28 MUST NOT emit -32002.",
+                reference=f"{TS_REF}#errors",
+            )
+        )
+    steps.append(
+        Step(
+            id="TS07",
+            title="Cache hints: decide ttlMs and cacheScope per list/read",
+            kind="results",
+            auto=False,
+            findings=["MCP031", "MCP032"],
+            why="v2 emits ttlMs: 0 / cacheScope: 'private' unless ServerOptions.cacheHints (or a resource's "
             "cacheHint) says otherwise. 'public' only for results identical for every caller "
             "(server/discover built from static server info qualifies). Shape, from the SDK source: "
             "cacheHints?: Partial<Record<'tools/list' | 'prompts/list' | 'resources/list' | "
             "'resources/templates/list' | 'resources/read' | 'server/discover', "
             "{ ttlMs?: number; cacheScope?: 'public' | 'private' }>>; invalid values throw a RangeError "
             "when the server is constructed.",
-        after="new McpServer(info, {\n"
-              "  capabilities: { tools: {} },\n"
-              "  cacheHints: {\n"
-              "    'server/discover': { ttlMs: 300_000, cacheScope: 'public' },  // static server info only\n"
-              "    'tools/list': { ttlMs: 60_000, cacheScope: 'private' },       // per-caller if tools vary\n"
-              "  },\n"
-              "});",
-        reference=f"{TS_REF}#cache-hints"))
+            after="new McpServer(info, {\n"
+            "  capabilities: { tools: {} },\n"
+            "  cacheHints: {\n"
+            "    'server/discover': { ttlMs: 300_000, cacheScope: 'public' },  // static server info only\n"
+            "    'tools/list': { ttlMs: 60_000, cacheScope: 'private' },       // per-caller if tools vary\n"
+            "  },\n"
+            "});",
+            reference=f"{TS_REF}#cache-hints",
+        )
+    )
     if any(u.signals.get(k) for k in ("mrtr.elicit", "mrtr.sampling", "mrtr.roots")):
-        steps.append(Step(
-            id="TS08", title="Server-initiated requests -> inputRequired (MRTR)",
-            kind="mrtr", auto=False, findings=["MCP070", "MCP040"],
-            files=sorted(set(_lines(u, "mrtr.elicit", root) + _lines(u, "mrtr.sampling", root)
-                             + _lines(u, "mrtr.roots", root))),
-            why="Write handlers once in the inputRequired style; the SDK shims them to push-style "
+        steps.append(
+            Step(
+                id="TS08",
+                title="Server-initiated requests -> inputRequired (MRTR)",
+                kind="mrtr",
+                auto=False,
+                findings=["MCP070", "MCP040"],
+                files=sorted(
+                    set(
+                        _lines(u, "mrtr.elicit", root)
+                        + _lines(u, "mrtr.sampling", root)
+                        + _lines(u, "mrtr.roots", root)
+                    )
+                ),
+                why="Write handlers once in the inputRequired style; the SDK shims them to push-style "
                 "requests for 2025-era clients.",
-            before="const answer = await ctx.mcpReq.elicitInput({ ... });",
-            after="return inputRequired({ inputRequests: { id: inputRequired.elicit({ ... }) },\n"
-                  "  requestState: await stateCodec.mint({ step: 'phase1' }) });",
-            reference=f"{TS_REF}#mrtr"))
+                before="const answer = await ctx.mcpReq.elicitInput({ ... });",
+                after="return inputRequired({ inputRequests: { id: inputRequired.elicit({ ... }) },\n"
+                "  requestState: await stateCodec.mint({ step: 'phase1' }) });",
+                reference=f"{TS_REF}#mrtr",
+            )
+        )
     if u.signals.get("route.body_method"):
         hit = u.signals["route.body_method"][0]
-        steps.append(Step(
-            id="TS09", title="Custom router: keep the pre-auth gate, let the handler own the protocol",
-            kind="transport", auto=False, findings=["MCP015", "AUT011"], files=[_rel(hit[0], root)],
-            why="A body-inspecting gate in front of the SDK sees modern and legacy requests alike; decide "
+        steps.append(
+            Step(
+                id="TS09",
+                title="Custom router: keep the pre-auth gate, let the handler own the protocol",
+                kind="transport",
+                auto=False,
+                findings=["MCP015", "AUT011"],
+                files=[_rel(hit[0], root)],
+                why="A body-inspecting gate in front of the SDK sees modern and legacy requests alike; decide "
                 "per method which ones need a token, and leave header validation, 405s and error bodies "
                 "to createMcpHandler.",
-            before=_snippet(Path(hit[0]), hit[1], 3), reference=f"{TS_REF}#custom-routing"))
+                before=_snippet(Path(hit[0]), hit[1], 3),
+                reference=f"{TS_REF}#custom-routing",
+            )
+        )
     return steps
 
 
@@ -399,13 +572,26 @@ def plan_python(u: UnitInventory, root: Path, finding_ids: set[str]) -> list[Ste
     dep = u.unit.dep("mcp")
     if major == 1 and dep:
         src = Path(dep.source)
-        steps.append(Step(
-            id="PY01", title="Dependency: mcp 1.x -> mcp>=2.3,<3", kind="deps", auto=True, findings=["MCP001"],
-            files=[_rel(src, root)],
-            edits=[Edit(_rel(src, root), r"(?m)(^|[\"' \t])mcp(\[[^\]]*\])?[ \t]*(?:[<>=~!]=?[ \t]*[\d.*]+(?:[ \t]*,[ \t]*)?)+",
-                        r"\g<1>mcp\g<2>>=2.3,<3", regex=True)],
-            why="mcp 2.x serves 2025-11-25 (initialize) and 2026-07-28 (server/discover) from one app.",
-            reference=f"{PY_REF}#dependency"))
+        steps.append(
+            Step(
+                id="PY01",
+                title="Dependency: mcp 1.x -> mcp>=2.3,<3",
+                kind="deps",
+                auto=True,
+                findings=["MCP001"],
+                files=[_rel(src, root)],
+                edits=[
+                    Edit(
+                        _rel(src, root),
+                        r"(?m)(^|[\"' \t])mcp(\[[^\]]*\])?[ \t]*(?:[<>=~!]=?[ \t]*[\d.*]+(?:[ \t]*,[ \t]*)?)+",
+                        r"\g<1>mcp\g<2>>=2.3,<3",
+                        regex=True,
+                    )
+                ],
+                why="mcp 2.x serves 2025-11-25 (initialize) and 2026-07-28 (server/discover) from one app.",
+                reference=f"{PY_REF}#dependency",
+            )
+        )
     v1_files = [f for f in u.files if f.py and f.py.sdk_api == "fastmcp-v1"]
     if v1_files:
         edits = []
@@ -413,75 +599,141 @@ def plan_python(u: UnitInventory, root: Path, finding_ids: set[str]) -> list[Ste
             rel = _rel(f.path, root)
             edits.append(Edit(rel, "mcp.server.fastmcp", "mcp.server.mcpserver"))
             edits.append(Edit(rel, r"\bFastMCP\b", "MCPServer", regex=True))
-        steps.append(Step(
-            id="PY02", title="Imports: FastMCP -> MCPServer (mcp.server.mcpserver)", kind="imports", auto=True,
-            files=[_rel(f.path, root) for f in v1_files], edits=edits,
-            why="mcp.server.fastmcp is gone in v2 (ModuleNotFoundError).", reference=f"{PY_REF}#imports"))
+        steps.append(
+            Step(
+                id="PY02",
+                title="Imports: FastMCP -> MCPServer (mcp.server.mcpserver)",
+                kind="imports",
+                auto=True,
+                files=[_rel(f.path, root) for f in v1_files],
+                edits=edits,
+                why="mcp.server.fastmcp is gone in v2 (ModuleNotFoundError).",
+                reference=f"{PY_REF}#imports",
+            )
+        )
     moved = []
     for f in u.files:
         if not f.py:
             continue
         for var, kwargs in f.py.constructor_kwargs.items():
-            bad = [k for k in kwargs if k in ("host", "port", "json_response", "stateless_http", "sse_path",
-                                               "streamable_http_path", "mount_path")]
+            bad = [
+                k
+                for k in kwargs
+                if k
+                in ("host", "port", "json_response", "stateless_http", "sse_path", "streamable_http_path", "mount_path")
+            ]
             if bad:
                 moved.append((f, var, bad))
     if moved:
-        steps.append(Step(
-            id="PY03", title="Transport settings move from the constructor to run() / streamable_http_app()",
-            kind="transport", auto=False, files=sorted({_rel(f.path, root) for f, _, _ in moved}),
-            why="v2 takes json_response, stateless_http, host, port on the transport, not the server.",
-            before="mcp = FastMCP(\"Demo\", port=9000, stateless_http=True)",
-            after="mcp = MCPServer(\"Demo\")\nmcp.run(transport=\"streamable-http\", port=9000)\n"
-                  "# or: app = mcp.streamable_http_app(json_response=True, stateless_http=True)",
-            reference=f"{PY_REF}#transport"))
+        steps.append(
+            Step(
+                id="PY03",
+                title="Transport settings move from the constructor to run() / streamable_http_app()",
+                kind="transport",
+                auto=False,
+                files=sorted({_rel(f.path, root) for f, _, _ in moved}),
+                why="v2 takes json_response, stateless_http, host, port on the transport, not the server.",
+                before='mcp = FastMCP("Demo", port=9000, stateless_http=True)',
+                after='mcp = MCPServer("Demo")\nmcp.run(transport="streamable-http", port=9000)\n'
+                "# or: app = mcp.streamable_http_app(json_response=True, stateless_http=True)",
+                reference=f"{PY_REF}#transport",
+            )
+        )
     ctx_files = [f for f in u.files if f.py and f.py.attribute_calls.get("get_context")]
     if ctx_files:
-        steps.append(Step(
-            id="PY04", title="Context: mcp.get_context() -> an injected `ctx: Context` parameter",
-            kind="tools", auto=False, files=[_rel(f.path, root) for f in ctx_files],
-            why="get_context() was removed in v2.", before="ctx = mcp.get_context()",
-            after="def my_tool(x: int, ctx: Context) -> str: ...", reference=f"{PY_REF}#context"))
+        steps.append(
+            Step(
+                id="PY04",
+                title="Context: mcp.get_context() -> an injected `ctx: Context` parameter",
+                kind="tools",
+                auto=False,
+                files=[_rel(f.path, root) for f in ctx_files],
+                why="get_context() was removed in v2.",
+                before="ctx = mcp.get_context()",
+                after="def my_tool(x: int, ctx: Context) -> str: ...",
+                reference=f"{PY_REF}#context",
+            )
+        )
     err_files = [f for f in u.files if f.py and "McpError" in f.py.text]
     if err_files:
-        steps.append(Step(
-            id="PY05", title="Errors: McpError -> MCPError(code, message, data=None)", kind="errors", auto=False,
-            files=[_rel(f.path, root) for f in err_files],
-            why="Renamed with a new constructor; raising it now produces a JSON-RPC error.",
-            reference=f"{PY_REF}#errors"))
+        steps.append(
+            Step(
+                id="PY05",
+                title="Errors: McpError -> MCPError(code, message, data=None)",
+                kind="errors",
+                auto=False,
+                files=[_rel(f.path, root) for f in err_files],
+                why="Renamed with a new constructor; raising it now produces a JSON-RPC error.",
+                reference=f"{PY_REF}#errors",
+            )
+        )
     code_files = sorted({path for value, path, _ in u.error_codes if value == -32002})
     if code_files:
-        steps.append(Step(
-            id="PY06", title="Errors: resource-not-found -32002 -> -32602", kind="errors", auto=True,
-            findings=["MCP050"], files=[_rel(p, root) for p in code_files],
-            edits=[Edit(_rel(p, root), r"-\s*32002\b", "-32602", regex=True) for p in code_files],
-            why="2026-07-28 MUST NOT emit -32002.", reference=f"{PY_REF}#errors"))
+        steps.append(
+            Step(
+                id="PY06",
+                title="Errors: resource-not-found -32002 -> -32602",
+                kind="errors",
+                auto=True,
+                findings=["MCP050"],
+                files=[_rel(p, root) for p in code_files],
+                edits=[Edit(_rel(p, root), r"-\s*32002\b", "-32602", regex=True) for p in code_files],
+                why="2026-07-28 MUST NOT emit -32002.",
+                reference=f"{PY_REF}#errors",
+            )
+        )
     if any(u.signals.get(k) for k in ("mrtr.elicit", "mrtr.sampling", "mrtr.roots")):
-        steps.append(Step(
-            id="PY07", title="Server-initiated requests -> InputRequiredResult on 2026-07-28",
-            kind="mrtr", auto=False, findings=["MCP070"],
-            why="On modern connections there is no back-channel (NoBackChannelError); legacy still elicits.",
-            reference=f"{PY_REF}#mrtr"))
+        steps.append(
+            Step(
+                id="PY07",
+                title="Server-initiated requests -> InputRequiredResult on 2026-07-28",
+                kind="mrtr",
+                auto=False,
+                findings=["MCP070"],
+                why="On modern connections there is no back-channel (NoBackChannelError); legacy still elicits.",
+                reference=f"{PY_REF}#mrtr",
+            )
+        )
     if "lowlevel" in u.py_apis:
-        steps.append(Step(
-            id="PY08", title="Low-level Server: decorators -> constructor handlers", kind="tools", auto=False,
-            why="v2 takes on_list_tools=... etc. and returns exact protocol types.",
-            reference=f"{PY_REF}#lowlevel"))
+        steps.append(
+            Step(
+                id="PY08",
+                title="Low-level Server: decorators -> constructor handlers",
+                kind="tools",
+                auto=False,
+                why="v2 takes on_list_tools=... etc. and returns exact protocol types.",
+                reference=f"{PY_REF}#lowlevel",
+            )
+        )
     return steps
 
 
-def build_plan(u: UnitInventory, root: Path, finding_ids: set[str], *, target: str = SPEC_TARGET,
-               modern_only: bool = False) -> dict:
+def build_plan(
+    u: UnitInventory, root: Path, finding_ids: set[str], *, target: str = SPEC_TARGET, modern_only: bool = False
+) -> dict:
     lang = u.sdk.get("language", u.unit.language)
-    steps = plan_python(u, root, finding_ids) if lang == "python" else \
-        plan_typescript(u, root, finding_ids, modern_only=modern_only)
-    steps.append(Step(
-        id="VERIFY", title="Verify: build, test, re-review, probe both eras", kind="verify", auto=False,
-        why="A migration is done when the review is clean and the probe passes for modern and legacy clients.",
-        commands=(["npx tsc --noEmit", "npm test"] if lang != "python" else ["python -m pytest"]) + [
-            f"python3 ${{CLAUDE_SKILL_DIR}}/../mcp-review/scripts/lint_server.py {_rel(u.path, root)} "
-            f"--target {target} --baseline review-before.json",
-            "python3 ${CLAUDE_SKILL_DIR}/../mcp-verify/scripts/probe.py <url> --legacy --json"]))
+    steps = (
+        plan_python(u, root, finding_ids)
+        if lang == "python"
+        else plan_typescript(u, root, finding_ids, modern_only=modern_only)
+    )
+    steps.append(
+        Step(
+            id="VERIFY",
+            title="Verify: build, test, re-review, probe both eras",
+            kind="verify",
+            auto=False,
+            why="A migration is done when the review is clean and the probe passes for modern and legacy clients.",
+            commands=(["npx tsc --noEmit", "npm test"] if lang != "python" else ["python -m pytest"])
+            + [
+                (
+                    f"python3 ${{CLAUDE_SKILL_DIR}}/../mcp-review/scripts/lint_server.py {_rel(u.path, root)} "
+                    f"--target {target} --baseline review-before.json"
+                ),
+                "python3 ${CLAUDE_SKILL_DIR}/../mcp-verify/scripts/probe.py <url> --legacy --json",
+            ],
+        )
+    )
     files = sorted({f for step in steps for f in step.files if (root / f).is_file()})
     return {
         "schema": PLAN_SCHEMA,
@@ -498,6 +750,7 @@ def build_plan(u: UnitInventory, root: Path, finding_ids: set[str], *, target: s
 
 
 # -- applying -----------------------------------------------------------------------
+
 
 def _apply_edit(text: str, edit: dict) -> tuple[str, int]:
     if edit.get("regex"):
@@ -549,8 +802,7 @@ def apply_plan(plan: dict, root: Path, *, write: bool, only: set[str] | None = N
         old = (root / rel).read_text(encoding="utf-8")
         if old == new:
             continue
-        diffs[rel] = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True),
-                                                  f"a/{rel}", f"b/{rel}"))
+        diffs[rel] = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True), f"a/{rel}", f"b/{rel}"))
         if write:
             (root / rel).write_text(new, encoding="utf-8")
             written.append(rel)

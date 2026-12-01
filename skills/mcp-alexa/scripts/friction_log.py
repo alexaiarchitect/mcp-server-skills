@@ -30,7 +30,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills.cli import add_dry_run, fail, parser  # noqa: E402
+from mcp_server_skills.cli import add_dry_run, fail, parser
 
 LOG = Path("docs") / "FRICTION-LOG.md"
 HEADER = """# Friction log
@@ -68,8 +68,23 @@ def main(argv: list[str] | None = None) -> int:
     if not root.is_dir():
         return fail(f"{root} is not a directory")
     path = root / LOG
-    row = "| " + " | ".join(cell(v) for v in (args.date, args.area, args.step, args.expected, args.actual,
-                                               args.severity, args.workaround, args.link)) + " |"
+    row = (
+        "| "
+        + " | ".join(
+            cell(v)
+            for v in (
+                args.date,
+                args.area,
+                args.step,
+                args.expected,
+                args.actual,
+                args.severity,
+                args.workaround,
+                args.link,
+            )
+        )
+        + " |"
+    )
     created = not path.is_file()
     if not args.dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)

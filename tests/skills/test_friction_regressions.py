@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
-
+from mcp_server_skills import LATEST_VERSIONS
 from mcp_server_skills.report import EXIT_OK, GapReport
 
 ROUTE = "skills/mcp-server/scripts/route.py"
@@ -31,8 +31,7 @@ PLAN = "skills/mcp-migrate/scripts/plan_migration.py"
 APPLY = "skills/mcp-migrate/scripts/apply_codemod.py"
 PROBE = "skills/mcp-verify/scripts/probe.py"
 
-ALEXA_TOOLS = {"find_categories", "describe_category", "log_entry", "confirm_entry", "recent_entries",
-               "vault_usage"}
+ALEXA_TOOLS = {"find_categories", "describe_category", "log_entry", "confirm_entry", "recent_entries", "vault_usage"}
 
 
 def by_id(doc: dict, fid: str) -> list[dict]:
@@ -40,6 +39,7 @@ def by_id(doc: dict, fid: str) -> list[dict]:
 
 
 # -- F01: the closing summary agrees with the body --------------------------------
+
 
 def test_f01_router_summary_adds_up_the_band_table(run_script, project):
     doc = run_script(ROUTE, project("vault_alexa"), "--json").json()
@@ -64,6 +64,7 @@ def test_f01_gaps_count_in_the_summary():
 
 # -- F02: findings point at file:line ---------------------------------------------
 
+
 def test_f02_every_located_finding_has_file_and_line(run_script, project):
     for script in (LINT_AUTH, LINT_ALEXA):
         doc = run_script(script, project("vault_alexa"), "--json").json()
@@ -84,18 +85,28 @@ def test_f02_dependency_findings_point_at_the_manifest_line(run_script, project)
 
 # -- F03: running a script leaves the plugin tree clean -----------------------------
 
+
 def test_f03_scripts_write_no_bytecode_into_the_plugin(tmp_path, plugin_root, fixtures):
     copy = tmp_path / "plugin"
     shutil.copytree(plugin_root, copy, ignore=shutil.ignore_patterns("tests", "__pycache__", ".pytest_cache"))
     env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
-    for script, args in ((ROUTE, [fixtures / "projects" / "ts_v1_lambda"]), (LINT_ALEXA, ["--help"]),
-                         (PLAN, ["--help"])):
-        subprocess.run([sys.executable, str(copy / script), *map(str, args)], capture_output=True, env=env,
-                       timeout=120, check=False)
+    for script, args in (
+        (ROUTE, [fixtures / "projects" / "ts_v1_lambda"]),
+        (LINT_ALEXA, ["--help"]),
+        (PLAN, ["--help"]),
+    ):
+        subprocess.run(
+            [sys.executable, str(copy / script), *map(str, args)],
+            capture_output=True,
+            env=env,
+            timeout=120,
+            check=False,
+        )
     assert list(copy.rglob("__pycache__")) == []
 
 
 # -- F04: TS01 brings ext-apps 2.x peers, and sees strict-peer-dependencies ----------
+
 
 def test_f04_catalog_plan_adds_the_ext_apps_peers_and_flags_strict_peers(run_script, tmp_project):
     root = tmp_project("ts_v1_lambda")
@@ -115,8 +126,12 @@ def test_f04_catalog_plan_adds_the_ext_apps_peers_and_flags_strict_peers(run_scr
     applied = run_script(APPLY, root, "--plan", plan_file, "--apply", "--step", "TS01", "--json")
     assert applied.returncode == EXIT_OK, applied.combined
     catalog = (root / "pnpm-workspace.yaml").read_text()
-    assert '"@modelcontextprotocol/client": 2.3.1' in catalog and '"@modelcontextprotocol/core": 2.3.1' in catalog
-    assert re.search(r"@modelcontextprotocol/ext-apps['\"]?\s*:\s*2\.0\.3", catalog)
+    assert f'"@modelcontextprotocol/client": {LATEST_VERSIONS["@modelcontextprotocol/client"]}' in catalog
+    assert f'"@modelcontextprotocol/core": {LATEST_VERSIONS["@modelcontextprotocol/core"]}' in catalog
+    assert re.search(
+        r"@modelcontextprotocol/ext-apps['\"]?\s*:\s*" + re.escape(LATEST_VERSIONS["@modelcontextprotocol/ext-apps"]),
+        catalog,
+    )
     manifest = json.loads((root / "apps/mcp-server/package.json").read_text())
     assert manifest["dependencies"]["@modelcontextprotocol/client"] == "catalog:"
     assert manifest["dependencies"]["@modelcontextprotocol/core"] == "catalog:"
@@ -125,21 +140,35 @@ def test_f04_catalog_plan_adds_the_ext_apps_peers_and_flags_strict_peers(run_scr
 def test_f04_plain_package_json_gets_peer_ranges(run_script, tmp_path):
     root = tmp_path / "plain"
     (root / "src").mkdir(parents=True)
-    (root / "package.json").write_text(json.dumps({"name": "plain", "type": "module", "dependencies": {
-        "@modelcontextprotocol/sdk": "^1.29.0", "@modelcontextprotocol/ext-apps": "^1.7.4", "zod": "^4.3.6"}},
-        indent=2) + "\n")
+    (root / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "plain",
+                "type": "module",
+                "dependencies": {
+                    "@modelcontextprotocol/sdk": "^1.29.0",
+                    "@modelcontextprotocol/ext-apps": "^1.7.4",
+                    "zod": "^4.3.6",
+                },
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     (root / "src/index.ts").write_text(
         'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\n'
         'import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";\n'
         'const server = new McpServer({ name: "p", version: "1" });\n'
-        'const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });\n')
+        "const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });\n"
+    )
     plan_file = root / "plan.json"
     assert run_script(PLAN, root, "--out", plan_file, "--json").returncode == EXIT_OK
     applied = run_script(APPLY, root, "--plan", plan_file, "--apply", "--step", "TS01", "--json")
     assert applied.returncode == EXIT_OK, applied.combined
     deps = json.loads((root / "package.json").read_text())["dependencies"]
-    assert deps["@modelcontextprotocol/ext-apps"] == "^2.0.3"
-    assert deps["@modelcontextprotocol/client"] == "^2.3.1" and deps["@modelcontextprotocol/core"] == "^2.3.1"
+    assert deps["@modelcontextprotocol/ext-apps"] == "^" + LATEST_VERSIONS["@modelcontextprotocol/ext-apps"]
+    assert deps["@modelcontextprotocol/client"] == "^" + LATEST_VERSIONS["@modelcontextprotocol/client"]
+    assert deps["@modelcontextprotocol/core"] == "^" + LATEST_VERSIONS["@modelcontextprotocol/core"]
 
 
 def test_f04_the_vault_npmrc_is_read_as_strict(project):
@@ -151,6 +180,7 @@ def test_f04_the_vault_npmrc_is_read_as_strict(project):
 
 
 # -- F05 / F06: cache hints shape and the legacy leg's content type ------------------
+
 
 def test_f05_ts07_emits_the_verified_cache_hint_shape(run_script, project):
     doc = run_script(PLAN, project("ts_v1_lambda"), "--unit", "apps/mcp-server", "--json").json()
@@ -182,10 +212,12 @@ def test_f06_the_reference_documents_it(plugin_root):
 
 # -- F07 / F08: probe under the Alexa profile, and the GET check -----------------------
 
+
 def test_f07_a_bare_401_is_a_note_under_the_alexa_profile(run_script, fake_server):
     url = fake_server("dual", token="t", challenge=False)
-    alexa = run_script(PROBE, url, "--token", "t", "--n", "1", "--profile", "alexa", "--budget-ms", "5000",
-                       "--json").json()
+    alexa = run_script(
+        PROBE, url, "--token", "t", "--n", "1", "--profile", "alexa", "--budget-ms", "5000", "--json"
+    ).json()
     note = by_id(alexa, "PRB041")[0]
     assert note["severity"] == "info" and "ALX050" in note["message"]
     generic = run_script(PROBE, url, "--token", "t", "--n", "1", "--json").json()
@@ -211,6 +243,7 @@ def test_probe_reports_the_tool_names_it_saw(run_script, fake_server):
 
 # -- F09 / F10 / F22: scope the Alexa review and lock to what Alexa+ sees -------------
 
+
 def test_f09_profile_alexa_reviews_only_the_alexa_tools(run_script, project):
     doc = run_script(LINT_ALEXA, project("vault_alexa"), "--profile", "alexa", "--json").json()
     scope = doc["discovered"]["units"][0]["scope"]
@@ -231,8 +264,9 @@ def test_f09_without_a_scope_every_registration_is_reviewed(run_script, project)
 def test_f09_tools_from_a_probe_report_win(run_script, project, tmp_path):
     probe = tmp_path / "probe.json"
     probe.write_text(json.dumps({"discovered": {"tool_names": [f"vault___{n}" for n in sorted(ALEXA_TOOLS)]}}))
-    doc = run_script(LINT_ALEXA, project("vault_alexa"), "--tools-from", probe, "--exclude-tools", "vault_usage",
-                     "--json").json()
+    doc = run_script(
+        LINT_ALEXA, project("vault_alexa"), "--tools-from", probe, "--exclude-tools", "vault_usage", "--json"
+    ).json()
     scope = doc["discovered"]["units"][0]["scope"]
     assert set(scope["tools_reviewed"]) == ALEXA_TOOLS - {"vault_usage"}
     assert "--tools-from" in scope["selected_by"]
@@ -253,9 +287,10 @@ def test_f10_a_server_side_page_of_five_passes(project):
 def test_f10_page_caps_and_tokens(run_script, tmp_path):
     root = tmp_path / "voice"
     (root / "src").mkdir(parents=True)
-    (root / "package.json").write_text(json.dumps({"name": "voice", "dependencies": {
-        "@modelcontextprotocol/server": "2.3.1", "zod": "4.3.6"}}))
-    (root / "src/server.ts").write_text('''import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+    (root / "package.json").write_text(
+        json.dumps({"name": "voice", "dependencies": {"@modelcontextprotocol/server": "2.3.1", "zod": "4.3.6"}})
+    )
+    (root / "src/server.ts").write_text("""import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 const PAGE = 10;
 export const mcp = createMcpHandler(() => {
@@ -266,7 +301,7 @@ export const mcp = createMcpHandler(() => {
     async ({ cursor }) => store.songs({ cursor }));
   return server;
 });
-''')
+""")
     doc = run_script(LINT_ALEXA, root, "--no-addon", "--json").json()
     flagged = {f["locator"].split()[-1] for f in by_id(doc, "ALX041")}
     assert flagged == {"list_rooms"}
@@ -285,7 +320,7 @@ def test_f22_tools_lock_records_the_scoped_tools(run_script, tmp_project):
 
 # -- F11: AUT021 tells client authentication from bearer passthrough -------------------
 
-FACADE = '''import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+FACADE = """import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { CognitoJwtVerifier } from "./auth.js";
 const verifier = new CognitoJwtVerifier({ resource: "https://mcp.example.test/mcp" });
 const mcp = createMcpHandler(() => new McpServer({ name: "f", version: "1" }));
@@ -301,19 +336,23 @@ export async function handler(request: Request & { headers: Record<string, strin
   await verifier.verifyAuthorizationHeader(request.headers.authorization);
   return mcp.fetch(request);
 }
-'''
+"""
 
 
 def _facade(tmp_path: Path, guard: str) -> Path:
     root = tmp_path / ("guarded" if guard else "open")
     (root / "src").mkdir(parents=True)
-    (root / "package.json").write_text(json.dumps({"name": "f", "dependencies": {"@modelcontextprotocol/server": "2.3.1"}}))
+    (root / "package.json").write_text(
+        json.dumps({"name": "f", "dependencies": {"@modelcontextprotocol/server": "2.3.1"}})
+    )
     (root / "src/handler.ts").write_text(FACADE % guard)
     return root
 
 
 def test_f11_basic_client_auth_to_a_token_endpoint_is_not_an_error(run_script, tmp_path):
-    guarded = _facade(tmp_path, 'if (!/^Basic [A-Za-z0-9+/=]+$/.test(request.headers.authorization ?? "")) return json(401, {});')
+    guarded = _facade(
+        tmp_path, 'if (!/^Basic [A-Za-z0-9+/=]+$/.test(request.headers.authorization ?? "")) return json(401, {});'
+    )
     doc = run_script(LINT_AUTH, guarded, "--json").json()
     finding = by_id(doc, "AUT021")[0]
     assert finding["severity"] == "info" and "Basic" in finding["message"]
@@ -329,7 +368,9 @@ def test_f11_an_unchecked_relay_to_a_token_endpoint_is_a_qualified_warning(run_s
 def test_f11_bearer_passthrough_is_still_an_error(run_script, tmp_path):
     root = tmp_path / "relay"
     (root / "src").mkdir(parents=True)
-    (root / "package.json").write_text(json.dumps({"name": "r", "dependencies": {"@modelcontextprotocol/server": "2.3.1"}}))
+    (root / "package.json").write_text(
+        json.dumps({"name": "r", "dependencies": {"@modelcontextprotocol/server": "2.3.1"}})
+    )
     (root / "src/handler.ts").write_text(
         "import { createMcpHandler } from '@modelcontextprotocol/server';\n"
         "import { jwtVerify } from 'jose';\n"
@@ -339,7 +380,8 @@ def test_f11_bearer_passthrough_is_still_an_error(run_script, tmp_path):
         "  await fetch('https://downstream.example/api', { headers: { authorization: request.headers.authorization } });\n"
         "  if (!request.headers.authorization) return new Response(null, { status: 401 });\n"
         "  return h.fetch(request);\n"
-        "}\n")
+        "}\n"
+    )
     doc = run_script(LINT_AUTH, root, "--json").json()
     finding = by_id(doc, "AUT021")[0]
     assert finding["severity"] == "error" and "bearer access token" in finding["message"]
@@ -347,11 +389,14 @@ def test_f11_bearer_passthrough_is_still_an_error(run_script, tmp_path):
 
 # -- F12: a public cache hint on server/discover ---------------------------------------
 
+
 def test_f12_public_server_discover_is_not_mcp032(run_script, tmp_path):
     root = tmp_path / "hints"
     (root / "src").mkdir(parents=True)
-    (root / "package.json").write_text(json.dumps({"name": "h", "dependencies": {"@modelcontextprotocol/server": "2.3.1"}}))
-    (root / "src/server.ts").write_text('''import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+    (root / "package.json").write_text(
+        json.dumps({"name": "h", "dependencies": {"@modelcontextprotocol/server": "2.3.1"}})
+    )
+    (root / "src/server.ts").write_text("""import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { CognitoJwtVerifier } from "./auth.js";
 const v = new CognitoJwtVerifier({ resource: "x" });
 const cacheHints = {
@@ -362,13 +407,14 @@ const cacheHints = {
   },
 };
 export const mcp = createMcpHandler(() => new McpServer({ name: "h", version: "1" }, { cacheHints }));
-''')
+""")
     doc = run_script(LINT_SERVER, root, "--json").json()
     lines = [f["line"] for f in by_id(doc, "MCP032")]
     assert lines == [8]
 
 
 # -- F21 / F22: Alexa+ account linking -----------------------------------------------
+
 
 def test_f21_the_cli_reference_names_account_linking_and_scope_discovery(plugin_root):
     text = (plugin_root / "skills/mcp-alexa/references/alexa-ai-cli.md").read_text()
@@ -377,35 +423,55 @@ def test_f21_the_cli_reference_names_account_linking_and_scope_discovery(plugin_
 
 
 def test_f21_prm_scopes_against_the_alexa_scope_names(run_script, fixtures, tmp_path):
-    common = ["--as-file", fixtures / "auth/as-good.json", "--endpoint", "https://mcp.bookshelf.example/mcp",
-              "--alexa", "--json"]
+    common = [
+        "--as-file",
+        fixtures / "auth/as-good.json",
+        "--endpoint",
+        "https://mcp.bookshelf.example/mcp",
+        "--alexa",
+        "--json",
+    ]
     mixed = run_script(CHECK_PRM, "--prm-file", fixtures / "auth/prm-good.json", *common).json()
     assert by_id(mixed, "ALX054")[0]["severity"] == "info"
     empty = tmp_path / "prm.json"
-    empty.write_text(json.dumps({"resource": "https://mcp.bookshelf.example/mcp",
-                                 "authorization_servers": ["https://auth.bookshelf.example"]}))
+    empty.write_text(
+        json.dumps(
+            {
+                "resource": "https://mcp.bookshelf.example/mcp",
+                "authorization_servers": ["https://auth.bookshelf.example"],
+            }
+        )
+    )
     assert by_id(run_script(CHECK_PRM, "--prm-file", empty, *common).json(), "ALX054")[0]["severity"] == "warn"
 
 
 def test_f22_issuer_versus_token_iss(run_script, fixtures, tmp_path):
     facade = tmp_path / "as.json"
-    facade.write_text(json.dumps({
-        "issuer": "https://alexa.example.test", "token_endpoint": "https://alexa.example.test/oauth2/token",
-        "jwks_uri": "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_X/.well-known/jwks.json",
-        "code_challenge_methods_supported": ["S256"],
-        "grant_types_supported": ["authorization_code", "client_credentials"]}))
+    facade.write_text(
+        json.dumps(
+            {
+                "issuer": "https://alexa.example.test",
+                "token_endpoint": "https://alexa.example.test/oauth2/token",
+                "jwks_uri": "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_X/.well-known/jwks.json",
+                "code_challenge_methods_supported": ["S256"],
+                "grant_types_supported": ["authorization_code", "client_credentials"],
+            }
+        )
+    )
     base = ["--prm-file", fixtures / "auth/prm-alexa-good.json", "--as-file", facade, "--alexa", "--json"]
     inferred = run_script(CHECK_PRM, *base).json()
     assert by_id(inferred, "ALX055")[0]["severity"] == "info"
     assert "AUT031" not in {f["id"] for f in inferred["findings"]}
-    told = run_script(CHECK_PRM, *base, "--token-iss",
-                      "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_X").json()
+    told = run_script(
+        CHECK_PRM, *base, "--token-iss", "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_X"
+    ).json()
     assert by_id(told, "ALX055")[0]["severity"] == "warn"
     generic = run_script(CHECK_PRM, "--prm-file", fixtures / "auth/prm-good.json", "--as-file", facade, "--json")
     assert "AUT031" in generic.ids() and "ALX055" not in generic.ids()
 
 
 # -- review: references and facts -------------------------------------------------------
+
 
 def test_result_type_rows_agree(plugin_root):
     text = (plugin_root / "skills/mcp-review/references/spec-2026-07-28.md").read_text()
@@ -433,10 +499,20 @@ def test_every_verified_fact_row_names_a_full_url(plugin_root):
 
 def test_f09_live_probe_evidence_settles_a_guarded_challenge(run_script, project, tmp_path):
     probe = tmp_path / "probe.json"
-    probe.write_text(json.dumps({"subject": "http://x/mcp", "discovered": {
-        "tool_names": sorted(ALEXA_TOOLS), "latency": {},
-        "auth": {"unauthenticated_status": 401, "www_authenticate": False}}}))
-    doc = run_script(LINT_ALEXA, project("vault_alexa"), "--tools-from", probe, "--probe-report", probe,
-                     "--json").json()
+    probe.write_text(
+        json.dumps(
+            {
+                "subject": "http://x/mcp",
+                "discovered": {
+                    "tool_names": sorted(ALEXA_TOOLS),
+                    "latency": {},
+                    "auth": {"unauthenticated_status": 401, "www_authenticate": False},
+                },
+            }
+        )
+    )
+    doc = run_script(
+        LINT_ALEXA, project("vault_alexa"), "--tools-from", probe, "--probe-report", probe, "--json"
+    ).json()
     alx050 = by_id(doc, "ALX050")[0]
     assert alx050["severity"] == "info" and "probed endpoint answered 401 without it" in alx050["message"]

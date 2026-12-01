@@ -3,9 +3,10 @@
 Nine skills for auditing, migrating, verifying and keeping up to date the MCP
 servers you already run — TypeScript and Python, Streamable HTTP first, stdio
 second. Checked against MCP specification **2026-07-28** (current) and
-**2025-11-25**, TypeScript SDK `@modelcontextprotocol/server` **2.3.1** /
-`@modelcontextprotocol/sdk` **1.32.0**, Python SDK `mcp` **2.3.0** / **1.30.0**,
-and the Alexa+ add-on documentation as of 2026-10-05.
+**2025-11-25**, TypeScript SDK `@modelcontextprotocol/server` **2.4.0** /
+`@modelcontextprotocol/sdk` **1.32.2**, Python SDK `mcp` **2.3.0** / **1.30.0**
+as of 2026-12-01, and the Alexa+ add-on documentation as of 2026-10-05. The
+next specification release is targeted for 2027-03-30.
 
 The premise: on 2026-07-28 the protocol went stateless — no `initialize`, no
 sessions, a mandatory `server/discover`, headers that must match the body,
@@ -88,7 +89,8 @@ including Alexa+, whose MCP toolkit speaks 2025-11-25.
 
 **The probe is read-only but not free.** It sends discovery and listing
 requests (never `tools/call`) to the URL you give it, with the token from an
-environment variable you name; `--n 20 --legacy` is about 65 requests.
+environment variable you name; `--n 20 --legacy` is 71 requests, and the
+report states the exact count (`discovered.requests_sent`).
 
 **Two documents disagree about the 401.** The MCP authorization spec wants
 `WWW-Authenticate: Bearer resource_metadata=...`; the Alexa+ quickstart says
@@ -101,6 +103,24 @@ writes only with `--apply`, and refuses any file that changed since the plan.
 The parts that need judgement — moving a Lambda handler to `createMcpHandler`,
 replacing an elicitation with `inputRequired` — are guided steps with a
 before and an after, never silent rewrites.
+
+## New in 0.3.0
+
+2026-07-28 is still the current revision, so this release re-reads it rather
+than re-targets: every fact added was read from the specification
+repository's page sources and `schema.ts`, not from a summary.
+
+| Area | What is new |
+|---|---|
+| `lint_server.py` | `MCP022`/`MCP023` (`x-mcp-header` on a `number` or a credential), `MCP033` (`outputSchema` with no `structuredContent`), `MCP072` (unsigned `requestState`), `MCP073` (a form elicitation that asks for a secret), `MCP092` (a task returned without checking the tasks extension) |
+| `probe.py` | `PRB014` (unsupported version), `PRB053` (unknown method), `PRB035` (paged lists are followed; one `cacheScope`), `PRB054`, `PRB060`-`PRB062` (listed tool schemas), and `--server-card` (`PRB070`, `PRB071`); `discovered.requests_sent`, `pages` |
+| `discover.py` | `discovered.registry`: MCP Registry `server.json` files |
+| References | tools and results, MRTR and header mirroring, extensions (stages, tasks), Server Cards and the Registry, the auth extensions, security practices; the draft and the release cycle in the upgrade playbook |
+| Pins | TypeScript 2.4.0 / 1.32.2, `/node` 2.1.2, ext-apps 2.0.4 |
+
+Six of the new ids are warnings that a previously clean review can now raise,
+so a CI gate running with `--strict` may start failing: read the findings
+before pinning the new tag.
 
 ## New in 0.2.0
 
@@ -145,10 +165,18 @@ claude plugin validate . --strict
 claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1   # skill-level cases in plugin-evals/
 ```
 
+CI runs the same checks through the reusable workflows of
+[alexaiarchitect/plugin-ci](https://github.com/alexaiarchitect/plugin-ci)
+(`.github/workflows/ci.yml`): tests on Python 3.10 and 3.13, plugin
+validation, ruff, shellcheck and shfmt, actionlint and zizmor, a skill scan
+and a secret scan. `pre-commit install` runs most of them locally
+(`.pre-commit-config.yaml`). Pull requests are accepted from repository
+collaborators only.
+
 Scripts are exercised as subprocesses, the way a skill runs them. The probe is
 tested against an in-process fake server (`tests/fixtures/servers/fake_mcp.py`)
-in four shapes — dual, legacy-only, lax, modern-only — so the suite needs no
-network and no credentials.
+in four shapes — dual, legacy-only, lax, modern-only — with switches for each
+fault the probe looks for, so the suite needs no network and no credentials.
 
 ## Attribution
 

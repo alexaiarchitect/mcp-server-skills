@@ -41,8 +41,10 @@ directory. Use it verbatim; sibling scripts are at
    production, whether a token is needed and which environment variable holds
    it. Never ask for the token itself in the conversation.
 
-2. **State the cost**: about `3 + 2n` modern requests plus `2 + n` legacy ones
-   with `--legacy` (`--n 20` → about 65), and that no tool is called.
+2. **State the cost**: `8 + 2n` requests, plus `3 + n` with `--legacy`
+   (`--n 20` → 71), a few more with a token, a paged tool list or
+   `--server-card`; no tool is called. The report gives the exact count as
+   `discovered.requests_sent`.
 
 3. **Confirm** with `AskUserQuestion` (cost tier `probe`).
 
@@ -56,6 +58,8 @@ directory. Use it verbatim; sibling scripts are at
    and reports a bare 401 (no `WWW-Authenticate`, as Alexa+ asks) as a note
    citing `ALX050` rather than a `PRB041` warning. The GET check carries the
    token when one is given; an anonymous 401 there is "auth before method".
+   `--server-card` also fetches `<url>/server-card` and compares a served
+   card with `server/discover` (`PRB070`, `PRB071`); no card is not a finding.
    `--json > probe.json` saves the report for `/mcp-server:mcp-alexa`
    (`lint_alexa.py --probe-report probe.json`) and for CI artifacts.
 

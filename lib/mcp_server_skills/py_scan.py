@@ -26,8 +26,8 @@ class PyFacts:
     path: str
     error: str | None = None
     modules: set[str] = field(default_factory=set)
-    imported_names: dict[str, str] = field(default_factory=dict)   # local name -> module.name
-    server_vars: dict[str, str] = field(default_factory=dict)      # var -> constructor (FastMCP/MCPServer/Server)
+    imported_names: dict[str, str] = field(default_factory=dict)  # local name -> module.name
+    server_vars: dict[str, str] = field(default_factory=dict)  # var -> constructor (FastMCP/MCPServer/Server)
     constructor_kwargs: dict[str, list[str]] = field(default_factory=dict)
     run_transports: list[tuple[str, int]] = field(default_factory=list)
     http_apps: list[tuple[str, int]] = field(default_factory=list)  # streamable_http_app / sse_app / http_app
@@ -44,15 +44,17 @@ class PyFacts:
     def sdk_api(self) -> str | None:
         """Which server API the module uses: fastmcp-v1, mcpserver-v2, lowlevel, fastmcp-thirdparty."""
         mods = self.modules
-        if any(m.startswith("mcp.server.mcpserver") for m in mods) or \
-                self.imported_names.get("MCPServer", "").startswith("mcp.server"):
+        if any(m.startswith("mcp.server.mcpserver") for m in mods) or self.imported_names.get(
+            "MCPServer", ""
+        ).startswith("mcp.server"):
             return "mcpserver-v2"
         if any(m.startswith("mcp.server.fastmcp") for m in mods):
             return "fastmcp-v1"
         if any(m == "fastmcp" or m.startswith("fastmcp.") for m in mods):
             return "fastmcp-thirdparty"
-        if any(m.startswith("mcp.server.lowlevel") for m in mods) or \
-                self.imported_names.get("Server", "").startswith("mcp.server"):
+        if any(m.startswith("mcp.server.lowlevel") for m in mods) or self.imported_names.get("Server", "").startswith(
+            "mcp.server"
+        ):
             return "lowlevel"
         return None
 
@@ -68,7 +70,7 @@ def strip_comments(source: str) -> str:
         if tok.type == tokenize.COMMENT:
             row, col = tok.start
             line = lines[row - 1]
-            lines[row - 1] = line[:col] + " " * (len(tok.string)) + line[col + len(tok.string):]
+            lines[row - 1] = line[:col] + " " * (len(tok.string)) + line[col + len(tok.string) :]
     return "".join(lines)
 
 
@@ -136,8 +138,12 @@ def scan(path: Path) -> PyFacts:
                     facts.http_apps.append((func.attr, node.lineno))
             elif isinstance(func, ast.Name):
                 facts.name_calls.setdefault(func.id, []).append(node.lineno)
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub) and \
-                isinstance(node.operand, ast.Constant) and isinstance(node.operand.value, int):
+        if (
+            isinstance(node, ast.UnaryOp)
+            and isinstance(node.op, ast.USub)
+            and isinstance(node.operand, ast.Constant)
+            and isinstance(node.operand.value, int)
+        ):
             facts.int_literals.append((-node.operand.value, node.lineno))
 
     for node in ast.walk(tree):
@@ -156,11 +162,15 @@ def scan(path: Path) -> PyFacts:
                 facts.tools.append(_tool(node, kwargs, args, str(path)))
             elif target.attr == "resource":
                 uri = _const_str(args[0]) if args else _const_str(kwargs.get("uri"))
-                facts.resources.append(ResourceDef(_const_str(kwargs.get("name")) or node.name,
-                                                   uri or "", str(path), node.lineno, "decorator"))
+                facts.resources.append(
+                    ResourceDef(
+                        _const_str(kwargs.get("name")) or node.name, uri or "", str(path), node.lineno, "decorator"
+                    )
+                )
             else:
-                facts.prompts.append(PromptDef(_const_str(kwargs.get("name")) or node.name, str(path),
-                                               node.lineno, "decorator"))
+                facts.prompts.append(
+                    PromptDef(_const_str(kwargs.get("name")) or node.name, str(path), node.lineno, "decorator")
+                )
     return facts
 
 
@@ -171,8 +181,11 @@ def _tool(node: ast.FunctionDef | ast.AsyncFunctionDef, kwargs: dict, args: list
     untyped = False
     limit_max = None
     all_args = node.args.posonlyargs + node.args.args + node.args.kwonlyargs
-    defaults = dict(zip([a.arg for a in node.args.args][-len(node.args.defaults):], node.args.defaults)) \
-        if node.args.defaults else {}
+    defaults = (
+        dict(zip([a.arg for a in node.args.args][-len(node.args.defaults) :], node.args.defaults))
+        if node.args.defaults
+        else {}
+    )
     for arg in all_args:
         ann = ast.unparse(arg.annotation) if arg.annotation is not None else ""
         if arg.arg in ("self", "cls") or "Context" in ann:
@@ -180,17 +193,28 @@ def _tool(node: ast.FunctionDef | ast.AsyncFunctionDef, kwargs: dict, args: list
         params.append(arg.arg)
         if arg.annotation is None:
             untyped = True
-        if re.fullmatch(r"limit|max_?results|page_?size|count|top|n", arg.arg, re.I):
+        if re.fullmatch(r"limit|max_?results|page_?size|count|top|n", arg.arg, re.IGNORECASE):
             match = re.search(r"le\s*=\s*(\d+)|lt\s*=\s*(\d+)", ann)
             if match:
                 limit_max = int(match.group(1) or match.group(2))
-            elif arg.arg in defaults and isinstance(defaults[arg.arg], ast.Constant) and \
-                    isinstance(defaults[arg.arg].value, int):
+            elif (
+                arg.arg in defaults
+                and isinstance(defaults[arg.arg], ast.Constant)
+                and isinstance(defaults[arg.arg].value, int)
+            ):
                 limit_max = limit_max or None
     has_var_kw = node.args.kwarg is not None
-    tool = ToolDef(name=name, path=path, line=node.lineno, api="decorator", description=description,
-                   has_input_schema=not has_var_kw, schema_kind="derived" if not has_var_kw else "none",
-                   params=params, list_limit_max=limit_max)
+    tool = ToolDef(
+        name=name,
+        path=path,
+        line=node.lineno,
+        api="decorator",
+        description=description,
+        has_input_schema=not has_var_kw,
+        schema_kind="derived" if not has_var_kw else "none",
+        params=params,
+        list_limit_max=limit_max,
+    )
     if untyped:
         tool.schema_kind = "derived-untyped"
     annotations = kwargs.get("annotations")

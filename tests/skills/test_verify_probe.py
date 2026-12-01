@@ -62,8 +62,9 @@ def test_auth_required_with_and_without_a_token(run_script, fake_server):
     assert without.returncode == EXIT_INCONCLUSIVE
     assert without.json()["discovered"]["auth"]["prm_ok"] is True
     assert run_script(PROBE, url, "--token-env", "PROBE_TOKEN", env={"PROBE_TOKEN": ""}).returncode == EXIT_USAGE
-    with_token = run_script(PROBE, url, "--json", "--n", "2", "--token-env", "PROBE_TOKEN", "--legacy",
-                            env={"PROBE_TOKEN": "s3cret"})
+    with_token = run_script(
+        PROBE, url, "--json", "--n", "2", "--token-env", "PROBE_TOKEN", "--legacy", env={"PROBE_TOKEN": "s3cret"}
+    )
     assert with_token.returncode == EXIT_OK, with_token.stdout
     auth = with_token.json()["discovered"]["auth"]
     assert auth["unauthenticated_status"] == 401 and auth["www_authenticate"] is True

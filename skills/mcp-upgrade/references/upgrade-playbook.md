@@ -26,14 +26,14 @@ from. Revisions are marked Draft, Current or Final; only Current matters here.
 
 | Package | Registry | Checked against |
 |---|---|---|
-| `@modelcontextprotocol/sdk` (v1) | npm `/latest` | 1.32.0 |
-| `@modelcontextprotocol/server` (v2) | npm `/latest` | 2.3.1 |
-| `@modelcontextprotocol/node` | npm `/latest` | 2.1.1 |
-| `@modelcontextprotocol/ext-apps` | npm `/latest` | 2.0.3 |
+| `@modelcontextprotocol/sdk` (v1) | npm `/latest` | 1.32.2 |
+| `@modelcontextprotocol/server` (v2) | npm `/latest` | 2.4.0 |
+| `@modelcontextprotocol/node` | npm `/latest` | 2.1.2 |
+| `@modelcontextprotocol/ext-apps` | npm `/latest` | 2.0.4 |
 | `mcp` (Python) | PyPI JSON | 2.3.0 |
 
 "Checked against" is what this plugin's rules and references were verified
-with on 2026-10-05. A newer version is `UPG003`: read its release notes, then
+with on 2026-12-01. A newer version is `UPG003`: read its release notes, then
 re-run the review.
 
 ## The delta file
@@ -41,25 +41,48 @@ re-run the review.
 `--write-delta DIR` writes `DIR/delta-<date>.md`:
 
 ```markdown
-# MCP upgrade delta 2027-03-31
+# MCP upgrade delta 2099-01-02
 
 - Pinned revision: `2026-07-28`
-- Current revision on the versioning page: `2027-03-30` (read from https://...)
+- Current revision on the versioning page: `2099-01-01` (read from https://...)
 
-## Protocol: 2026-07-28 -> 2027-03-30
+## Protocol: 2026-07-28 -> 2099-01-01
 
-Read the changelog first: https://modelcontextprotocol.io/specification/2027-03-30/changelog
+Read the changelog first: https://modelcontextprotocol.io/specification/2099-01-01/changelog
 
-1. Re-review ... `lint_server.py <project> --target 2027-03-30 --baseline review-2026-07-28.json --json`
+1. Re-review ... `lint_server.py <project> --target 2099-01-01 --baseline review-2026-07-28.json --json`
 2. Plan only what the delta needs ...
 3. Apply the auto steps after confirmation ...
 4. Verify both eras: `probe.py <url> --legacy`.
 
 ## SDK releases newer than the plugin's checked versions
-- `@modelcontextprotocol/server`: 2.3.1 -> 2.4.0
+- `@modelcontextprotocol/server`: 2.4.0 -> 2.99.0
 ```
 
-(Revision `2027-03-30` above is invented for illustration.)
+(Revision `2099-01-01` and version 2.99.0 above are invented for illustration.)
+
+## When the next revision is due
+
+The specification moved to a six-month release cycle: releases "generally on
+the last Tuesday of March and September", with Tier 1 SDKs publishing betas
+1.5 months before each one. The next release is targeted
+for **2027-03-30** (replacing an earlier December 2026 target). Targets are
+not commitments, so `check_spec.py` reads the versioning page rather than
+trusting a date, and a weekly schedule is still the right cadence.
+
+What the draft holds so far (read 2026-12-01). It is a draft: nothing here
+is reviewed against it, and any of it may change before release.
+
+| Draft change | What it will mean for a server |
+|---|---|
+| the Client ID Metadata Document reference moves from IETF draft `-00` to `-03`, and implementations that support CIMD MUST follow that version | an authorization server you run or front may need updating; `AUT031` is unaffected |
+| optional `_meta` restored on `CreateMessageRequestParams`, `ElicitRequestFormParams`, `ElicitRequestURLParams`, `ElicitResult` and `ListRootsResult` (dropped by accident in 2026-07-28) | nothing to change; input requests may carry `_meta` again |
+
+Dates already fixed by 2026-07-28 that fall inside the next two cycles:
+Roots, Sampling, Logging and Dynamic Client Registration become eligible for
+removal in the first revision released on or after 2027-07-28 (so September
+2027 at the earliest), and HTTP+SSE three months after SEP-2596 reaches
+Final. `MCP040`, `MCP082` and `AUT030` are the findings to clear first.
 
 ## A full cycle, by hand
 
@@ -89,6 +112,9 @@ revision, its review is honest about reviewing against the newest one it knows.
 ---
 
 Sources: https://modelcontextprotocol.io/specification/versioning (revision
-states and the current-revision sentence, read 2026-10-05); npm registry and
-PyPI metadata (read 2026-10-05); this plugin's `check_spec.py` and
-`specpage.py`.
+states and the current-revision sentence), npm registry and PyPI metadata,
+https://modelcontextprotocol.io/development/roadmap,
+https://modelcontextprotocol.io/community/release-cycle,
+https://modelcontextprotocol.io/specification/draft/changelog and
+https://modelcontextprotocol.io/specification/2026-07-28/deprecated (read
+2026-12-01); this plugin's `check_spec.py` and `specpage.py`.

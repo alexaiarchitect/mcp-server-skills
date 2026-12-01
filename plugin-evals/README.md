@@ -34,6 +34,8 @@ Every run is a full `claude` child on your own credential; start with
 | `auth-missing-prm` | a server whose PRM route was removed is reported as `AUT002`, with the challenge and anonymous-method findings |
 | `upgrade-delta` | a (synthetic) newer revision on a saved versioning page yields `UPG001`, a delta file, and a handover to review/migrate/verify |
 | `ci-setup` | CI is linted, planned, written and linted again; the review gates on its exit code and no secret is written |
+| `review-new-coverage` | a dual-era v2 server that an older review passed is reported for unsigned `requestState` (`MCP072`), a password asked for in a form (`MCP073`) and invalid header mirroring, and nothing is edited |
+| `verify-negative-checks` | against a fake server that serves any protocol version and answers unknown methods with 400, the probe's `PRB014` and `PRB053` are reported as failures although it exits 0 |
 
 ## Shared setup
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from mcp_server_skills import inventory, layout
 
 
@@ -26,7 +25,8 @@ def test_pnpm_catalog_and_workspace_packages_are_resolved(project):
 
 def test_named_catalogs(tmp_path):
     (tmp_path / "pnpm-workspace.yaml").write_text(
-        "catalog:\n  zod: 4.3.6\ncatalogs:\n  mcp2:\n    '@modelcontextprotocol/server': 2.3.1\n")
+        "catalog:\n  zod: 4.3.6\ncatalogs:\n  mcp2:\n    '@modelcontextprotocol/server': 2.3.1\n"
+    )
     cats = layout.pnpm_catalogs(tmp_path / "pnpm-workspace.yaml")
     assert cats["default"]["zod"] == "4.3.6"
     assert cats["mcp2"]["@modelcontextprotocol/server"] == "2.3.1"
@@ -45,13 +45,16 @@ def test_a_directory_without_mcp_has_no_units(tmp_path):
     assert layout.detect(tmp_path).units == []
 
 
-@pytest.mark.parametrize("name,era,transports", [
-    ("ts_v1_lambda", "handshake", ["streamable-http"]),
-    ("ts_v2", "dual", ["streamable-http"]),
-    ("ts_stdio", "handshake", ["stdio"]),
-    ("py_v1_fastmcp", "handshake", ["streamable-http"]),
-    ("py_v2", "dual", ["streamable-http"]),
-])
+@pytest.mark.parametrize(
+    "name,era,transports",
+    [
+        ("ts_v1_lambda", "handshake", ["streamable-http"]),
+        ("ts_v2", "dual", ["streamable-http"]),
+        ("ts_stdio", "handshake", ["stdio"]),
+        ("py_v1_fastmcp", "handshake", ["streamable-http"]),
+        ("py_v2", "dual", ["streamable-http"]),
+    ],
+)
 def test_era_and_transport_per_fixture(project, name, era, transports):
     inv = inventory.build(project(name))
     unit = inv.units[0]
@@ -62,8 +65,10 @@ def test_era_and_transport_per_fixture(project, name, era, transports):
 def test_modern_only_and_split_routing_eras(tmp_path):
     (tmp_path / "package.json").write_text('{"name": "m", "dependencies": {"@modelcontextprotocol/server": "^2.3.1"}}')
     src = tmp_path / "index.ts"
-    src.write_text("import { createMcpHandler } from '@modelcontextprotocol/server';\n"
-                   "export default createMcpHandler(f, { legacy: 'reject' });\n")
+    src.write_text(
+        "import { createMcpHandler } from '@modelcontextprotocol/server';\n"
+        "export default createMcpHandler(f, { legacy: 'reject' });\n"
+    )
     assert inventory.build(tmp_path).units[0].era == "stateless"
     src.write_text(src.read_text() + "if (await isLegacyRequest(req)) return old(req);\n")
     assert inventory.build(tmp_path).units[0].era == "dual"

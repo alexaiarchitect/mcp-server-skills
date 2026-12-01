@@ -4,8 +4,9 @@ v2 splits `@modelcontextprotocol/sdk` into `@modelcontextprotocol/server`,
 `/client`, `/core`, framework adapters (`/node`, `/express`, `/hono`,
 `/fastify`) and a frozen `/server-legacy`. v2 is "the stable release line
 implementing the 2026-07-28 spec"; it needs Node.js 20+ and zod >= 4.2.0.
-Versions on 2026-10-05: `@modelcontextprotocol/server` 2.3.1, `/node` 2.1.1,
-`@modelcontextprotocol/ext-apps` 2.0.3 (peers on server ^2), v1 `sdk` 1.32.0.
+Versions on 2026-12-01: `@modelcontextprotocol/server` 2.4.0, `/node` 2.1.2
+(peer: server ^2.4.0), `@modelcontextprotocol/ext-apps` 2.0.4 (peers on server
+^2), v1 `sdk` 1.32.2.
 
 ## The official codemod
 
@@ -27,7 +28,7 @@ the dependency says `catalog:`; move `@modelcontextprotocol/ext-apps` to 2.x;
 raise zod to 4.2.0 when below. Add `@modelcontextprotocol/node` for Express /
 `node:http` hosting (`toNodeHandler`).
 
-**Peers.** `@modelcontextprotocol/ext-apps` 2.0.3 declares
+**Peers.** `@modelcontextprotocol/ext-apps` 2.0.4 declares
 `peerDependencies` `@modelcontextprotocol/client` ^2.0.0,
 `@modelcontextprotocol/core` ^2.0.0 and zod ^4.2.0 as **required**, and
 `@modelcontextprotocol/server`, `react`, `react-dom` as optional
@@ -232,4 +233,4 @@ npm registry metadata for the packages named (all read 2026-10-05); the
 TypeScript SDK source at tag 2.3.1 (https://github.com/modelcontextprotocol/typescript-sdk,
 `packages/server/src/server/server.ts`, `packages/server/src/server/createMcpHandler.ts`,
 `packages/core-internal/src/shared/resultCacheHints.ts`) and the published
-`package.json` of `@modelcontextprotocol/ext-apps` 2.0.3 for the peers.
+`package.json` of `@modelcontextprotocol/ext-apps` 2.0.4 for the peers (npm registry, read 2026-12-01).

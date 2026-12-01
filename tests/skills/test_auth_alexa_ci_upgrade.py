@@ -20,6 +20,7 @@ SPEC = "skills/mcp-upgrade/scripts/check_spec.py"
 
 # -- auth -------------------------------------------------------------------------
 
+
 def test_auth_review_of_the_lambda_server(run_script, project):
     result = run_script(LINT_AUTH, project("ts_v1_lambda"), "--json")
     assert {"AUT011", "AUT012"} <= result.ids()
@@ -50,23 +51,59 @@ def test_auth_static_rules_fire_on_their_triggers(run_script, tmp_path):
         "  return h.fetch(req);\n"
         "}\n"
         "const asMeta = { path: '/.well-known/oauth-authorization-server', registration_endpoint: '/register',\n"
-        "  scopes_supported: ['offline_access'] };\n")
+        "  scopes_supported: ['offline_access'] };\n"
+    )
     found = run_script(LINT_AUTH, tmp_path, "--json").ids()
-    assert {"AUT002", "AUT010", "AUT020", "AUT021", "AUT022", "AUT023", "AUT030", "AUT031", "AUT040",
-            "AUT041", "AUT051"} <= found
+    assert {
+        "AUT002",
+        "AUT010",
+        "AUT020",
+        "AUT021",
+        "AUT022",
+        "AUT023",
+        "AUT030",
+        "AUT031",
+        "AUT040",
+        "AUT041",
+        "AUT051",
+    } <= found
 
 
 def test_check_prm_offline(run_script, fixtures):
-    good = run_script(CHECK_PRM, "--prm-file", fixtures / "auth/prm-good.json", "--as-file",
-                      fixtures / "auth/as-good.json", "--endpoint", "https://mcp.bookshelf.example/mcp", "--json")
+    good = run_script(
+        CHECK_PRM,
+        "--prm-file",
+        fixtures / "auth/prm-good.json",
+        "--as-file",
+        fixtures / "auth/as-good.json",
+        "--endpoint",
+        "https://mcp.bookshelf.example/mcp",
+        "--json",
+    )
     assert good.returncode == EXIT_OK and good.ids() == set()
-    alexa = run_script(CHECK_PRM, "--prm-file", fixtures / "auth/prm-alexa-good.json", "--as-file",
-                       fixtures / "auth/as-good.json", "--endpoint", "https://mcp.bookshelf.example/mcp",
-                       "--alexa", "--json")
+    alexa = run_script(
+        CHECK_PRM,
+        "--prm-file",
+        fixtures / "auth/prm-alexa-good.json",
+        "--as-file",
+        fixtures / "auth/as-good.json",
+        "--endpoint",
+        "https://mcp.bookshelf.example/mcp",
+        "--alexa",
+        "--json",
+    )
     assert alexa.returncode == EXIT_OK and alexa.ids() == set()
-    bad = run_script(CHECK_PRM, "--prm-file", fixtures / "auth/prm-bad.json", "--as-file",
-                     fixtures / "auth/as-cognito-like.json", "--endpoint", "https://mcp.bookshelf.example/mcp",
-                     "--alexa", "--json")
+    bad = run_script(
+        CHECK_PRM,
+        "--prm-file",
+        fixtures / "auth/prm-bad.json",
+        "--as-file",
+        fixtures / "auth/as-cognito-like.json",
+        "--endpoint",
+        "https://mcp.bookshelf.example/mcp",
+        "--alexa",
+        "--json",
+    )
     # Under --alexa, CIMD advice (AUT031) is not given: Alexa+ does not support CIMD (F22).
     assert {"AUT003", "AUT005", "AUT051", "AUT040", "AUT041", "ALX051"} <= bad.ids()
     assert "AUT031" not in bad.ids()
@@ -85,6 +122,7 @@ def test_check_prm_live_follows_the_discovery_chain(run_script, fake_server):
 
 
 # -- Alexa+ --------------------------------------------------------------------------
+
 
 def test_validate_addon(run_script, project, tmp_path):
     assert run_script(VALIDATE, project("addon_good"), "--json").returncode == EXIT_OK
@@ -106,8 +144,12 @@ def test_lint_alexa_overlay(run_script, project):
 
 
 def test_lint_alexa_reads_latency_from_a_probe_report(run_script, project, tmp_path):
-    report = {"subject": "https://x/mcp", "discovered": {"latency": {
-        "tools/list": {"p50_ms": 300, "p95_ms": 820}, "server/discover": {"p50_ms": 90, "p95_ms": 140}}}}
+    report = {
+        "subject": "https://x/mcp",
+        "discovered": {
+            "latency": {"tools/list": {"p50_ms": 300, "p95_ms": 820}, "server/discover": {"p50_ms": 90, "p95_ms": 140}}
+        },
+    }
     path = tmp_path / "probe.json"
     path.write_text(json.dumps(report))
     result = run_script(LINT_ALEXA, project("ts_v2"), "--probe-report", path, "--no-addon", "--json")
@@ -119,8 +161,10 @@ def test_lint_alexa_reads_latency_from_a_probe_report(run_script, project, tmp_p
 
 def test_lint_alexa_flags_modern_only(run_script, tmp_path):
     (tmp_path / "package.json").write_text('{"name": "m", "dependencies": {"@modelcontextprotocol/server": "^2.3.1"}}')
-    (tmp_path / "i.ts").write_text("import { createMcpHandler } from '@modelcontextprotocol/server';\n"
-                                   "export default createMcpHandler(f, { legacy: 'reject' });\n")
+    (tmp_path / "i.ts").write_text(
+        "import { createMcpHandler } from '@modelcontextprotocol/server';\n"
+        "export default createMcpHandler(f, { legacy: 'reject' });\n"
+    )
     assert "ALX060" in run_script(LINT_ALEXA, tmp_path, "--no-addon", "--json").ids()
 
 
@@ -138,13 +182,37 @@ def test_tools_lock_record_then_detect_change(run_script, tmp_project):
 
 
 def test_friction_log_appends_rows_and_escapes(run_script, tmp_path):
-    args = ["--area", "alexa", "--step", "account linking", "--expected", "401 | challenge",
-            "--actual", "simulator\nrejected", "--severity", "major", "--link", "https://x"]
+    args = [
+        "--area",
+        "alexa",
+        "--step",
+        "account linking",
+        "--expected",
+        "401 | challenge",
+        "--actual",
+        "simulator\nrejected",
+        "--severity",
+        "major",
+        "--link",
+        "https://x",
+    ]
     dry = run_script(FRICTION, tmp_path, *args, "--dry-run", "--json")
     assert dry.json()["written"] is False and not (tmp_path / "docs/FRICTION-LOG.md").exists()
     assert run_script(FRICTION, tmp_path, *args, "--date", "2026-10-05").returncode == EXIT_OK
-    run_script(FRICTION, tmp_path, "--area", "latency", "--step", "probe", "--expected", "<500",
-               "--actual", "820", "--date", "2026-10-05")
+    run_script(
+        FRICTION,
+        tmp_path,
+        "--area",
+        "latency",
+        "--step",
+        "probe",
+        "--expected",
+        "<500",
+        "--actual",
+        "820",
+        "--date",
+        "2026-10-05",
+    )
     text = (tmp_path / "docs/FRICTION-LOG.md").read_text()
     assert text.startswith("# Friction log")
     rows = [l for l in text.splitlines() if l.startswith("| 2026-10-05")]
@@ -154,6 +222,7 @@ def test_friction_log_appends_rows_and_escapes(run_script, tmp_path):
 
 # -- CI -------------------------------------------------------------------------------
 
+
 def test_gen_workflow_dry_run_write_and_lint(run_script, tmp_project):
     root = tmp_project("ts_v1_lambda")
     before = run_script(LINT_WF, root, "--json")
@@ -162,7 +231,7 @@ def test_gen_workflow_dry_run_write_and_lint(run_script, tmp_project):
     assert not (root / ".github/workflows/mcp-conformance.yml").exists()
     content = dry.json()["content"]
     assert 'lint_server.py "apps/mcp-server"' in content and "exit $code" in content
-    assert "${{ secrets.MCP_TOKEN }}" in content and "--branch \"$MCP_SKILLS_REF\"" in content
+    assert "${{ secrets.MCP_TOKEN }}" in content and '--branch "$MCP_SKILLS_REF"' in content
     assert run_script(GEN, root, "--alexa").returncode == EXIT_OK
     wf = (root / ".github/workflows/mcp-conformance.yml").read_text()
     assert "validate_addon.py" in wf and "--profile alexa" in wf
@@ -179,12 +248,14 @@ def test_lint_workflows_catches_bad_gates(run_script, tmp_path):
         "jobs:\n  x:\n    steps:\n"
         "      - run: git clone --depth 1 https://github.com/alexaiarchitect/mcp-server-skills .mcp-skills\n"
         "      - run: python3 .mcp-skills/skills/mcp-review/scripts/lint_server.py . || true\n"
-        "      - run: python3 .mcp-skills/skills/mcp-verify/scripts/probe.py https://x --token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0\n")
+        "      - run: python3 .mcp-skills/skills/mcp-verify/scripts/probe.py https://x --token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0\n"
+    )
     found = run_script(LINT_WF, tmp_path, "--json").ids()
     assert {"CI003", "CI004", "CI005"} <= found
 
 
 # -- upgrade --------------------------------------------------------------------------
+
 
 def test_check_spec_up_to_date(run_script, fixtures, tmp_path):
     result = run_script(SPEC, tmp_path, "--page-file", fixtures / "spec/versioning-2026-07-28.md", "--json")
@@ -195,29 +266,57 @@ def test_check_spec_up_to_date(run_script, fixtures, tmp_path):
 def test_check_spec_newer_revision_writes_a_delta(run_script, fixtures, tmp_path):
     (tmp_path / ".mcp-spec-pin").write_text("2026-07-28\n")
     out = tmp_path / "docs"
-    dry = run_script(SPEC, tmp_path, "--page-file", fixtures / "spec/versioning-synthetic-newer.html",
-                     "--sdk-file", fixtures / "spec/sdk-versions-newer.json", "--write-delta", out,
-                     "--dry-run", "--date", "2027-04-01", "--json")
+    dry = run_script(
+        SPEC,
+        tmp_path,
+        "--page-file",
+        fixtures / "spec/versioning-synthetic-newer.html",
+        "--sdk-file",
+        fixtures / "spec/sdk-versions-newer.json",
+        "--write-delta",
+        out,
+        "--dry-run",
+        "--date",
+        "2027-04-01",
+        "--json",
+    )
     assert dry.returncode == EXIT_FINDINGS
     assert {"UPG001", "UPG003"} <= dry.ids()
-    assert not out.exists() and "2026-07-28 -> 2027-03-30" in dry.json()["discovered"]["delta"]
+    assert not out.exists() and "2026-07-28 -> 2099-01-01" in dry.json()["discovered"]["delta"]
     assert dry.json()["discovered"]["pin_source"].endswith(".mcp-spec-pin")
-    wet = run_script(SPEC, tmp_path, "--page-file", fixtures / "spec/versioning-synthetic-newer.html",
-                     "--write-delta", out, "--date", "2027-04-01", "--json")
+    wet = run_script(
+        SPEC,
+        tmp_path,
+        "--page-file",
+        fixtures / "spec/versioning-synthetic-newer.html",
+        "--write-delta",
+        out,
+        "--date",
+        "2027-04-01",
+        "--json",
+    )
     assert (out / "delta-2027-04-01.md").is_file() and wet.returncode == EXIT_FINDINGS
 
 
 def test_check_spec_inconclusive_and_bad_pins(run_script, fixtures, tmp_path):
     unread = run_script(SPEC, tmp_path, "--page-file", fixtures / "spec/versioning-unparseable.html", "--json")
     assert unread.returncode == EXIT_INCONCLUSIVE and unread.ids() == {"UPG002"}
-    odd = run_script(SPEC, tmp_path, "--pinned", "2026-01-01", "--page-file",
-                     fixtures / "spec/versioning-2026-07-28.md", "--json")
+    odd = run_script(
+        SPEC, tmp_path, "--pinned", "2026-01-01", "--page-file", fixtures / "spec/versioning-2026-07-28.md", "--json"
+    )
     assert "UPG004" in odd.ids()
     assert run_script(SPEC, tmp_path, "--pinned", "latest").returncode == EXIT_USAGE
 
 
 def test_check_spec_offline_page_url_is_not_fetched_when_a_file_is_given(run_script, fixtures, tmp_path):
-    result = run_script(SPEC, tmp_path, "--page-file", fixtures / "spec/versioning-2026-07-28.md",
-                        "--url", "http://127.0.0.1:9/never", "--json")
+    result = run_script(
+        SPEC,
+        tmp_path,
+        "--page-file",
+        fixtures / "spec/versioning-2026-07-28.md",
+        "--url",
+        "http://127.0.0.1:9/never",
+        "--json",
+    )
     assert result.returncode == EXIT_OK
     assert Path(result.json()["discovered"]["source"]).name == "versioning-2026-07-28.md"

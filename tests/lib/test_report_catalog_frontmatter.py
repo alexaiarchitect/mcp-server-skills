@@ -5,10 +5,16 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from mcp_server_skills import catalog, frontmatter
 from mcp_server_skills.report import (
-    EXIT_FINDINGS, EXIT_INCONCLUSIVE, EXIT_OK, GapReport, Option, diff_findings, exit_code_for, load_findings,
+    EXIT_FINDINGS,
+    EXIT_INCONCLUSIVE,
+    EXIT_OK,
+    GapReport,
+    Option,
+    diff_findings,
+    exit_code_for,
+    load_findings,
 )
 
 
@@ -49,8 +55,15 @@ def test_markdown_has_found_findings_options_and_summary():
     report.add("MCP011", "handshake only", path="/p/src/a.ts", locator="line 3")
     report.add_option(Option("1", "Plan", recommended=True, cost="free", skill="/mcp-server:mcp-migrate"))
     md = report.to_md()
-    for part in ("## Found", "## Errors", "`MCP011` src/a.ts line 3", "## Options", "(recommended)",
-                 "cost: free", "_Summary: 1 error(s)"):
+    for part in (
+        "## Found",
+        "## Errors",
+        "`MCP011` src/a.ts line 3",
+        "## Options",
+        "(recommended)",
+        "cost: free",
+        "_Summary: 1 error(s)",
+    ):
         assert part in md
     assert "major" in md, "nested values in list items are rendered"
 
@@ -77,10 +90,17 @@ def test_catalog_bands_are_complete_and_ids_well_formed():
 
 
 def test_frontmatter_reads_folded_descriptions_lists_and_scalars():
-    doc = frontmatter.parse("---\nname: x\ndescription: >-\n  one\n  two\nmax_turns: 12\n"
-                            "tools: [Read, \"Bash(python3 *)\"]\nlist:\n  - a\n  - b\n---\nbody\n")
-    assert doc.meta == {"name": "x", "description": "one two", "max_turns": 12,
-                        "tools": ["Read", "Bash(python3 *)"], "list": ["a", "b"]}
+    doc = frontmatter.parse(
+        "---\nname: x\ndescription: >-\n  one\n  two\nmax_turns: 12\n"
+        'tools: [Read, "Bash(python3 *)"]\nlist:\n  - a\n  - b\n---\nbody\n'
+    )
+    assert doc.meta == {
+        "name": "x",
+        "description": "one two",
+        "max_turns": 12,
+        "tools": ["Read", "Bash(python3 *)"],
+        "list": ["a", "b"],
+    }
     assert doc.body == "body"
 
 

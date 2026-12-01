@@ -23,11 +23,10 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills.cli import add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.report import GapReport, Option  # noqa: E402
+from mcp_server_skills.cli import add_output, emit, fail, parser
+from mcp_server_skills.report import GapReport, Option
+from mcp_server_skills.toolschema import SECRET_LITERAL
 
-SECRET_LITERAL = re.compile(r"(Bearer\s+[A-Za-z0-9._\-]{16,}|--token\s+['\"]?[A-Za-z0-9._\-]{16,}|"
-                            r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,})")
 MASKED = re.compile(r"(lint_server\.py|probe\.py)[^\n]*\|\|\s*true")
 
 
@@ -59,20 +58,31 @@ def main(argv: list[str] | None = None) -> int:
                 if ref in (None, "main", "master", "HEAD"):
                     report.add("CI005", f"cloned from {ref or 'the default branch'}", path=str(wf), locator=f"line {i}")
         for match in re.finditer(r"continue-on-error:\s*true", text):
-            line_no = text[:match.start()].count("\n") + 1
-            window = "\n".join(lines[max(0, line_no - 8):line_no + 8])
+            line_no = text[: match.start()].count("\n") + 1
+            window = "\n".join(lines[max(0, line_no - 8) : line_no + 8])
             if "lint_server.py" in window or "probe.py" in window:
                 report.add("CI004", "continue-on-error on an MCP gate", path=str(wf), locator=f"line {line_no}")
     if not runs_review:
         report.add("CI001", f"{len(workflows)} workflow(s), none runs lint_server.py", path=str(wf_dir))
     if not runs_probe:
         report.add("CI002", "nothing probes the deployed endpoint", path=str(wf_dir))
-    report.discovered = {"workflows": [str(w.relative_to(root)) for w in workflows],
-                         "runs_review": runs_review, "runs_probe": runs_probe}
+    report.discovered = {
+        "workflows": [str(w.relative_to(root)) for w in workflows],
+        "runs_review": runs_review,
+        "runs_probe": runs_probe,
+    }
     if not runs_review or not runs_probe:
-        report.add_option(Option("1", "Generate the conformance workflow", skill="/mcp-server:mcp-ci",
-                                 cost="write", recommended=True, writes=[".github/workflows/mcp-conformance.yml"],
-                                 runs=["gen_workflow.py <repo> --dry-run", "gen_workflow.py <repo>"]))
+        report.add_option(
+            Option(
+                "1",
+                "Generate the conformance workflow",
+                skill="/mcp-server:mcp-ci",
+                cost="write",
+                recommended=True,
+                writes=[".github/workflows/mcp-conformance.yml"],
+                runs=["gen_workflow.py <repo> --dry-run", "gen_workflow.py <repo>"],
+            )
+        )
     return emit(report, args)
 
 

@@ -29,11 +29,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills.addon import load, validate  # noqa: E402
-from mcp_server_skills.alexa_rules import find_addon  # noqa: E402
-from mcp_server_skills.auth_rules import _same_resource  # noqa: E402
-from mcp_server_skills.cli import add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.report import EXIT_USAGE, GapReport, Option  # noqa: E402
+from mcp_server_skills.addon import load, validate
+from mcp_server_skills.alexa_rules import find_addon
+from mcp_server_skills.auth_rules import _same_resource
+from mcp_server_skills.cli import add_output, emit, fail, parser
+from mcp_server_skills.report import EXIT_USAGE, GapReport, Option
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,8 +50,15 @@ def main(argv: list[str] | None = None) -> int:
     report = GapReport(subject=str(path or target), skill="mcp-alexa")
     if path is None:
         report.add("ALX001", f"no addon.json under {target}", path=str(target))
-        report.add_option(Option("1", "Scaffold it with the Alexa AI CLI", cost="write", recommended=True,
-                                 runs=['alexa-ai new mcp --name "<name>" --locale en-US --mcp-server-url <url>']))
+        report.add_option(
+            Option(
+                "1",
+                "Scaffold it with the Alexa AI CLI",
+                cost="write",
+                recommended=True,
+                runs=['alexa-ai new mcp --name "<name>" --locale en-US --mcp-server-url <url>'],
+            )
+        )
         return emit(report, args, code=EXIT_USAGE)
     doc, error = load(path)
     if doc is None:
@@ -61,13 +68,22 @@ def main(argv: list[str] | None = None) -> int:
     if args.endpoint:
         for uri in summary["endpoints"]:
             if not _same_resource(uri, args.endpoint):
-                report.add("ALX021", f"addon endpoint {uri} vs server {args.endpoint}", path=str(path),
-                           locator="integrations")
+                report.add(
+                    "ALX021", f"addon endpoint {uri} vs server {args.endpoint}", path=str(path), locator="integrations"
+                )
     report.discovered = summary
-    report.add_option(Option("1", "Fix the manifest", cost="write", recommended=report.has_errors(),
-                             writes=[str(path)]))
-    report.add_option(Option("2", "Deploy to the development stage", cost="deploy",
-                             runs=["alexa-ai deploy"], detail="Alexa+ re-reads tools only on deploy"))
+    report.add_option(
+        Option("1", "Fix the manifest", cost="write", recommended=report.has_errors(), writes=[str(path)])
+    )
+    report.add_option(
+        Option(
+            "2",
+            "Deploy to the development stage",
+            cost="deploy",
+            runs=["alexa-ai deploy"],
+            detail="Alexa+ re-reads tools only on deploy",
+        )
+    )
     return emit(report, args)
 
 

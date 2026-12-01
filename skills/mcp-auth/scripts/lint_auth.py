@@ -33,11 +33,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills.auth_rules import review_static  # noqa: E402
-from mcp_server_skills.cli import add_output, emit, fail, parser  # noqa: E402
-from mcp_server_skills.inventory import build, select  # noqa: E402
-from mcp_server_skills.report import EXIT_USAGE, GapReport, Option  # noqa: E402
-from mcp_server_skills.review_rules import unit_label  # noqa: E402
+from mcp_server_skills.auth_rules import review_static
+from mcp_server_skills.cli import add_output, emit, fail, parser
+from mcp_server_skills.inventory import build, select
+from mcp_server_skills.report import EXIT_USAGE, GapReport, Option
+from mcp_server_skills.review_rules import unit_label
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -58,15 +58,33 @@ def main(argv: list[str] | None = None) -> int:
     report.discovered = {"units": []}
     for u in units:
         review_static(u, report)
-        report.discovered["units"].append({"unit": unit_label(u, inventory.root),
-                                           "transports": ", ".join(u.transports) or "none", **u.auth})
-    report.add_option(Option("1", "Check the live metadata documents", skill="/mcp-server:mcp-auth",
-                             cost="network", runs=["check_prm.py <mcp-url>"], recommended=True,
-                             detail="fetches PRM and authorization server metadata; sends no token"))
-    report.add_option(Option("2", "Probe 401 behaviour end to end", skill="/mcp-server:mcp-verify",
-                             cost="probe", runs=["probe.py <url>"]))
-    report.add_option(Option("3", "Apply the fixes after review", cost="write",
-                             detail="smallest change per finding, then re-run this review"))
+        report.discovered["units"].append(
+            {"unit": unit_label(u, inventory.root), "transports": ", ".join(u.transports) or "none", **u.auth}
+        )
+    report.add_option(
+        Option(
+            "1",
+            "Check the live metadata documents",
+            skill="/mcp-server:mcp-auth",
+            cost="network",
+            runs=["check_prm.py <mcp-url>"],
+            recommended=True,
+            detail="fetches PRM and authorization server metadata; sends no token",
+        )
+    )
+    report.add_option(
+        Option(
+            "2", "Probe 401 behaviour end to end", skill="/mcp-server:mcp-verify", cost="probe", runs=["probe.py <url>"]
+        )
+    )
+    report.add_option(
+        Option(
+            "3",
+            "Apply the fixes after review",
+            cost="write",
+            detail="smallest change per finding, then re-run this review",
+        )
+    )
     return emit(report, args)
 
 

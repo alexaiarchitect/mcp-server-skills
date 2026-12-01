@@ -88,6 +88,8 @@ directory. Use it verbatim; sibling scripts are at
 | The resource-server checklist, item by item, with ids | [oauth-checklist.md](references/oauth-checklist.md) |
 | Amazon Cognito as the authorization server | [cognito.md](references/cognito.md) |
 | AgentCore Gateway and Identity in front of a server | [agentcore-identity.md](references/agentcore-identity.md) |
+| Client credentials and enterprise-managed authorization (the ext-auth extensions) | [auth-extensions.md](references/auth-extensions.md) |
+| Token passthrough, confused deputy, handle hijacking, SSRF: what to read the code for | [security.md](references/security.md) |
 
 ## Scripts
 

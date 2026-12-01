@@ -27,9 +27,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # a read-only plugin install must stay clean: no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from mcp_server_skills.cli import add_dry_run, add_output, fail, parser  # noqa: E402
-from mcp_server_skills.codemods import apply_plan, load_plan  # noqa: E402
-from mcp_server_skills.report import EXIT_FINDINGS, EXIT_OK, GapReport, Option  # noqa: E402
+from mcp_server_skills.cli import add_dry_run, add_output, fail, parser
+from mcp_server_skills.codemods import apply_plan, load_plan
+from mcp_server_skills.report import EXIT_FINDINGS, EXIT_OK, GapReport, Option
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -59,8 +59,12 @@ def main(argv: list[str] | None = None) -> int:
     for item in outcome["skipped"]:
         if item.get("reason") == "guided":
             step = next(s for s in plan["steps"] if s["id"] == item["step"])
-            report.add("MIG001", f"{step['id']} {step['title']}", path=", ".join(step["files"]) or str(root),
-                       locator=step.get("reference") or None)
+            report.add(
+                "MIG001",
+                f"{step['id']} {step['title']}",
+                path=", ".join(step["files"]) or str(root),
+                locator=step.get("reference") or None,
+            )
     report.discovered = {
         "mode": "applied" if write else "dry-run (nothing written)",
         "steps_applied" if write else "steps_with_changes": outcome["applied"],
@@ -68,8 +72,15 @@ def main(argv: list[str] | None = None) -> int:
         "no_match": [f"{s['step']} {s['path']}: {s['reason']}" for s in outcome["skipped"] if s.get("path")],
     }
     if not write and outcome["diffs"]:
-        report.add_option(Option("1", "Apply these edits", cost="write", writes=sorted(outcome["diffs"]),
-                                 runs=[f"apply_codemod.py {root} --plan {args.plan} --apply"]))
+        report.add_option(
+            Option(
+                "1",
+                "Apply these edits",
+                cost="write",
+                writes=sorted(outcome["diffs"]),
+                runs=[f"apply_codemod.py {root} --plan {args.plan} --apply"],
+            )
+        )
     if args.format == "json":
         data = report.to_dict()
         data["diffs"] = outcome["diffs"]

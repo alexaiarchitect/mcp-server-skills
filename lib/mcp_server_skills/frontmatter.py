@@ -40,7 +40,7 @@ def split(text: str) -> tuple[list[str] | None, str]:
         return None, text
     for index in range(1, len(lines)):
         if lines[index].strip() == "---":
-            return lines[1:index], "\n".join(lines[index + 1:]).lstrip("\n")
+            return lines[1:index], "\n".join(lines[index + 1 :]).lstrip("\n")
     raise FrontmatterError("frontmatter opened with --- but never closed", len(lines))
 
 
