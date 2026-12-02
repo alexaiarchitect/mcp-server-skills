@@ -6,14 +6,33 @@
 # Rules for this file:
 # - Prefer `suppressions` (scoped to skills and/or paths) over
 #   `disabled_rules` (which switch a rule off everywhere).
-# - Every suppression gets a `reason` and an `expires` date (YYYY-MM-DD);
-#   after that date it stops applying and the scanner logs a warning.
+# - Every suppression gets a `reason` and, except for the bytecode entries
+#   below, an `expires` date (YYYY-MM-DD); after that date it stops applying
+#   and the scanner logs a warning.
 # - `paths` globs are relative to the skill directory; `*` does not cross
 #   `/`, use `**` for that. When both `skills` and `paths` are given, both
 #   must match.
-# - Suppressed findings still appear in JSON and SARIF (as dismissed).
+# - A suppressed finding (skill-scanner 2.3.2) is left out of the summary and
+#   of `--format json`, and kept in SARIF with a `suppressions` entry, which
+#   plugin-ci's skill-scan.yml drops before uploading to code scanning.
+# - CI passes this file with --policy; the pre-commit hook finds it through
+#   .skill_scannerrc.json.
 
-suppressions: []
+suppressions:
+  # Local test runs leave __pycache__/*.pyc next to skill scripts. When they
+  # were written by a different Python than the scanner's (or before the
+  # source was edited), the bytecode analyzer cannot match them to the source
+  # and reports HIGH/CRITICAL findings, which blocks the pre-commit hook on
+  # any machine that has run the tests. The scanner has no setting to skip
+  # files, so these two path-scoped entries cover exactly those caches.
+  # A clean CI checkout has no .pyc files, and skill-scan.yml fails if any
+  # bytecode is committed, so nothing shipped is hidden. No expiry on purpose.
+  - rule_id: BYTECODE_ANALYSIS_UNAVAILABLE
+    paths: ["**/__pycache__/*.pyc"]
+    reason: "Bytecode caches from local test runs; gitignored, absent from a clean checkout"
+  - rule_id: BYTECODE_SOURCE_MISMATCH
+    paths: ["**/__pycache__/*.pyc"]
+    reason: "Stale bytecode caches from local test runs; gitignored, absent from a clean checkout"
 
 # Examples (uncomment and adapt):
 #

@@ -19,34 +19,32 @@ concurrency:
 
 jobs:
   plugin-test:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/plugin-test.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/plugin-test.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
-    with:
-      # The plugin's scripts need Python 3.10+ (pyproject.toml), so the
-      # default matrix's 3.9 leg is replaced: 3.10 on macOS, 3.13 on Ubuntu.
-      python-versions: '["3.10","3.13"]'
+    # python-versions defaults to "auto": the floor comes from requires-python
+    # in pyproject.toml (3.10), plus 3.13. Ubuntu runs both, macOS runs 3.10.
 
   lint:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/lint.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/lint.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
-    with:
-      # No hooks/ here; the only shell is the eval scaffolding.
-      shell-paths: "plugin-evals"
+    # shell-paths defaults to every tracked *.sh outside tests/fixtures/,
+    # which here is the eval scaffolding under plugin-evals/.
 
   skill-scan:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/skill-scan.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/skill-scan.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
       security-events: write # upload SARIF to code scanning
     with:
-      scan-paths: "skills"
+      # scan-paths defaults to "skills hooks"; there is no hooks/ here, so
+      # that path is dropped with a notice.
       # Fork PRs get a read-only token, so code-scanning upload would fail.
       upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
   secret-scan:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/secret-scan.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/secret-scan.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
       security-events: write # upload SARIF to code scanning
