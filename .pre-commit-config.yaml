@@ -1,10 +1,25 @@
 # pre-commit config for a Claude Code plugin repo, stamped from
-# alexaiarchitect/plugin-ci templates/pre-commit-config.yaml (v0.1.0).
+# alexaiarchitect/plugin-ci templates/pre-commit-config.yaml (v0.2.0).
 # pre-commit has no remote config include, so this file is copied; Dependabot
 # (package-ecosystem: pre-commit) keeps the revs current.
 #
-# Install once: pip install pre-commit pytest && pre-commit install
-# Hooks with language: golang (actionlint, gitleaks) let pre-commit download Go.
+# Install once: pip install pre-commit && pre-commit install
+#
+# What the hooks need on the machine:
+# - skill-scanner needs a `python3.13` on PATH (see language_version below).
+# - plugin-pytest runs `-m pytest tests -q` with the first Python that can
+#   import pytest: $PLUGIN_CI_PYTHON, .venv/bin/python, venv/bin/python,
+#   python3, then python3.13 down to python3.10.
+# - Hooks with language: golang (actionlint, gitleaks) let pre-commit download Go.
+#
+# In CI, plugin-ci's lint.yml runs this file with SKIP set to
+# plugin-pytest,plugin-validate,skill-scanner (its pre-commit-skip input),
+# because plugin-test.yml and skill-scan.yml already run those checks.
+#
+# The plugin-ci template has a top-level `exclude: ^tests/fixtures/`. It is
+# not used here on purpose: tests/fixtures/servers/fake_mcp.py is real test
+# code that CI's ruff job checks, so the ruff hooks must see it too. Only
+# zizmor needs the fixture exclusion (below).
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -23,6 +38,9 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
+        # Follow `source` of files that are not checked themselves, as
+        # lint.yml does.
+        args: ["--external-sources"]
 
   - repo: https://github.com/scop/pre-commit-shfmt
     rev: v3.14.1-1
@@ -62,9 +80,10 @@ repos:
   # rev: 2.3.2, id: skill-scanner) builds from source and fails without
   # Go 1.27.1+ ("Go 1.27.1+ is required to build the CEL helper"). Wheels
   # exist for Python 3.11-3.14 on macOS, Linux and Windows. Offline
-  # analyzers only. To use the policy file and the behavioral analyzer here
-  # too, add .skill_scannerrc.json:
-  #   {"policy": ".skill-scanner-policy.yaml", "use_behavioral": true}
+  # analyzers only. The entry point has no --policy flag; it reads
+  # .skill_scannerrc.json, which points it at .skill-scanner-policy.yaml and
+  # turns on the behavioral analyzer, so the hook and CI apply the same
+  # suppressions.
   - repo: local
     hooks:
       - id: skill-scanner
@@ -81,7 +100,7 @@ repos:
         always_run: true
 
   - repo: https://github.com/alexaiarchitect/plugin-ci
-    rev: 5d936d38989abed111bbcdf7fedeb6d2a81cf83b # frozen: v0.1.0
+    rev: 62683bacbbe281c36635983bb10d11e2f35cae6c # frozen: v0.2.0
     hooks:
       - id: plugin-validate
       - id: plugin-pytest
