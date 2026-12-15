@@ -19,21 +19,21 @@ concurrency:
 
 jobs:
   plugin-test:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/plugin-test.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/plugin-test.yml@f5457db0976dae96eeb9ea82fd5c28a865e996aa # v0.3.0
     permissions:
       contents: read
     # python-versions defaults to "auto": the floor comes from requires-python
     # in pyproject.toml (3.10), plus 3.13. Ubuntu runs both, macOS runs 3.10.
 
   lint:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/lint.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/lint.yml@f5457db0976dae96eeb9ea82fd5c28a865e996aa # v0.3.0
     permissions:
       contents: read
     # shell-paths defaults to every tracked *.sh outside tests/fixtures/,
     # which here is the eval scaffolding under plugin-evals/.
 
   skill-scan:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/skill-scan.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/skill-scan.yml@f5457db0976dae96eeb9ea82fd5c28a865e996aa # v0.3.0
     permissions:
       contents: read
       security-events: write # upload SARIF to code scanning
@@ -44,7 +44,7 @@ jobs:
       upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
   secret-scan:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/secret-scan.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/secret-scan.yml@f5457db0976dae96eeb9ea82fd5c28a865e996aa # v0.3.0
     permissions:
       contents: read
       security-events: write # upload SARIF to code scanning
